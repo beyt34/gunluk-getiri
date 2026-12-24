@@ -9,12 +9,44 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="simge-192.png">
 <link rel="apple-touch-icon" href="simge-192.png">
+<script>
+/** Kişinin renk ve tema seçimi bu telefonda saklanır. Sayfa çizilmeden uygulanır ki renk sonradan değişmesin. */
+const gorunum = {
+  sistem: matchMedia('(prefers-color-scheme: light)'),
+  anahtar: () => 'gunluk-getiri-gorunum-' + (localStorage.getItem('gunluk-getiri-kisi') || ''),
+  oku() { return {tema: 'koyu', palet: 'mavi', ...JSON.parse(localStorage.getItem(this.anahtar()))}; },
+  yaz(secim) {
+    localStorage.setItem(this.anahtar(), JSON.stringify({...this.oku(), ...secim}));
+    this.uygula();
+  },
+  uygula() {
+    const {tema, palet} = this.oku();
+    const kok = document.documentElement;
+    kok.dataset.tema = tema === 'sistem' ? (this.sistem.matches ? 'acik' : 'koyu') : tema;
+    kok.dataset.palet = palet;
+  }
+};
+gorunum.uygula();
+</script>
 <style>
+/* Palet: --h ve --d zeminle yazının renk tonu ve doygunluğu; --vk ve --va koyu ve açık temadaki vurgu rengi */
+:root,[data-palet=mavi]{--h:227;--d:36%;--ust:#1a2350;--one:#2f43a8;--ust-soluk:#b3bfec;--vk:#a9b9ff;--va:#2f43a8}
+[data-palet=petrol]{--h:195;--d:34%;--ust:#0f3440;--one:#17697c;--ust-soluk:#a9d0da;--vk:#8fd3e3;--va:#12596a}
+[data-palet=orman]{--h:155;--d:22%;--ust:#14382b;--one:#22694e;--ust-soluk:#aed6c5;--vk:#93d9ba;--va:#1d5a43}
+[data-palet=mor]{--h:265;--d:28%;--ust:#2e1f52;--one:#5f3fa6;--ust-soluk:#cbbdec;--vk:#c9b3ff;--va:#5f3fa6}
+[data-palet=bordo]{--h:345;--d:20%;--ust:#47182a;--one:#963152;--ust-soluk:#ebb9c8;--vk:#ffb0c6;--va:#8c2b4b}
+[data-palet=grafit]{--h:220;--d:8%;--ust:#25282e;--one:#4a5160;--ust-soluk:#c3c7cf;--vk:#cfd6e4;--va:#3d4350}
 :root{
   color-scheme:dark;
-  --zemin:#0f1322; --yazi:#eef1fb; --soluk:#9ba6c6; --cizgi:#252c45;
-  --ust:#1a2350; --ust-yazi:#fff; --ust-soluk:#b3bfec; --one:#2f43a8; --one-yazi:#fff;
-  --alan:#1a2035; --vurgu:#a9b9ff; --hata:#ff9a8f;
+  --zemin:hsl(var(--h) var(--d) 9.5%); --alan:hsl(var(--h) var(--d) 15.5%); --cizgi:hsl(var(--h) var(--d) 21%);
+  --yazi:hsl(var(--h) var(--d) 96%); --soluk:hsl(var(--h) calc(var(--d)*.75) 70%);
+  --vurgu:var(--vk); --hata:#ff9a8f; --ust-yazi:#fff; --one-yazi:#fff;
+}
+:root[data-tema=acik]{
+  color-scheme:light;
+  --zemin:hsl(var(--h) var(--d) 95%); --alan:#fff; --cizgi:hsl(var(--h) var(--d) 84%);
+  --yazi:hsl(var(--h) var(--d) 13%); --soluk:hsl(var(--h) calc(var(--d)*.6) 37%);
+  --vurgu:var(--va); --hata:#b3261e;
 }
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--zemin);color:var(--yazi);font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
@@ -51,7 +83,7 @@ header button{background:rgb(255 255 255/.14);color:inherit}
 .dagilim h2{margin:0 0 8px;font-size:15px}
 .dagilim .sira{margin-bottom:10px}
 .dagilim .sira h2{margin:0}
-.dagilim .sira button{margin-block:-8px;background:rgb(127 145 220/.25);color:inherit;font-size:14px}
+.dagilim .sira button{margin-block:-8px;background:rgb(255 255 255/.14);color:inherit;font-size:14px}
 .dagilim p{margin:8px 0 0;font-size:14px}
 .dagilim table{width:100%;margin-top:10px;border-collapse:collapse}
 .dagilim th,.dagilim td{padding:4px 0 4px 10px;text-align:right;font-weight:400;white-space:nowrap}
@@ -90,6 +122,13 @@ fieldset .genis label{flex:1}
 main label{display:block;font-size:14px;color:var(--soluk)}
 main :is(input,select){display:block;width:100%;min-height:46px;margin-top:4px;border:1px solid var(--cizgi);border-radius:10px;background:var(--alan);color:var(--yazi);padding:0 12px}
 .sil{color:var(--hata)}
+.tema{display:flex;gap:4px;padding:4px;border-radius:14px;background:var(--cizgi)}
+.tema button{flex:1;background:none;color:var(--yazi)}
+.tema [aria-pressed=true]{background:var(--one);color:var(--one-yazi)}
+.palet{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:12px}
+.palet button{display:grid;justify-items:center;gap:6px;padding:12px 4px;border:2px solid transparent;color:var(--yazi);font-size:14px}
+.palet [aria-pressed=true]{border-color:var(--vurgu)}
+.palet i{width:36px;height:36px;border-radius:50%;background:linear-gradient(135deg,var(--ust) 50%,var(--one) 50%)}
 h3{margin:0;flex:1;align-self:center;font-size:17px;overflow-wrap:anywhere}
 .limit{font-size:14px;color:var(--soluk)}
 .limit b{display:flex;align-items:center;min-height:46px;margin-top:4px;color:var(--yazi);font-size:16px;font-variant-numeric:tabular-nums}
@@ -144,6 +183,9 @@ body:not(.girissiz) #giris{display:none}
     <h2>Banka oranları</h2>
     <div id="bankalar"></div>
     <button id="ekle" type="button">Banka ekle</button>
+    <h2>Görünüm</h2>
+    <div class="tema" id="tema" role="group" aria-label="Tema"></div>
+    <div class="palet" id="palet" role="group" aria-label="Renk"></div>
   </section>
 </main>
 
@@ -499,6 +541,36 @@ async function kaydet() {
 }
 window.addEventListener('online', () => kaydet());
 
+/* ---------- Görünüm ---------- */
+
+const TEMALAR = {sistem: 'Sistem', acik: 'Açık', koyu: 'Koyu'};
+const PALETLER = {mavi: 'Gece mavisi', petrol: 'Petrol', orman: 'Orman', mor: 'Mor', bordo: 'Bordo', grafit: 'Grafit'};
+
+function gorunumCiz() {
+  gorunum.uygula();
+  // Telefonun üst çubuğu da paletin rengini alır.
+  document.querySelector('meta[name=theme-color]').content = getComputedStyle(document.documentElement).getPropertyValue('--ust');
+  const secili = gorunum.oku();
+  const dugmeler = (alan, adlar, icerik) => $(alan).replaceChildren(...Object.keys(adlar).map(deger => {
+    const b = oge('button', '', ...icerik(deger));
+    b.type = 'button';
+    b.setAttribute('aria-pressed', secili[alan] === deger);
+    b.addEventListener('click', () => {
+      gorunum.yaz({[alan]: deger});
+      gorunumCiz();
+      $(alan).querySelector('[aria-pressed=true]').focus();
+    });
+    return b;
+  }));
+  dugmeler('tema', TEMALAR, t => [TEMALAR[t]]);
+  dugmeler('palet', PALETLER, p => {
+    const renk = oge('i');
+    renk.dataset.palet = p;
+    return [renk, PALETLER[p]];
+  });
+}
+gorunum.sistem.addEventListener('change', () => gorunum.uygula());
+
 /* ---------- Kişi ---------- */
 
 function kisileriCiz() {
@@ -747,6 +819,7 @@ async function basla() {
 function ayarGoster(yeni) {
   ayar = yeni;
   kisileriCiz();
+  gorunumCiz();
   $('tutar').value = binlik(ayar.anapara);
   $('tutar').disabled = false;
   $('ayarlar').hidden = false;

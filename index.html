@@ -1,0 +1,746 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#1a2350">
+<meta name="robots" content="noindex">
+<title>Günlük getiri</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="simge-192.png">
+<link rel="apple-touch-icon" href="simge-192.png">
+<style>
+:root{
+  color-scheme:dark;
+  --zemin:#0f1322; --yazi:#eef1fb; --soluk:#9ba6c6; --cizgi:#252c45;
+  --ust:#1a2350; --ust-yazi:#fff; --ust-soluk:#b3bfec; --one:#2f43a8; --one-yazi:#fff;
+  --alan:#1a2035; --vurgu:#a9b9ff; --hata:#ff9a8f;
+}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--zemin);color:var(--yazi);font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header,main{padding-inline:max(16px,calc(50vw - 300px))}
+header{background:var(--ust);color:var(--ust-yazi);padding-block:18px 20px}
+h1,h2{margin:0;font-weight:700}
+h1{font-size:18px}
+h2{font-size:20px;margin-block:30px 10px}
+button,input,select{font:inherit;color:inherit}
+button{min-height:44px;border:0;border-radius:10px;padding:0 14px;background:var(--alan);color:var(--vurgu);font-weight:600;cursor:pointer}
+button:disabled{opacity:.55;cursor:default}
+:focus-visible{outline:3px solid #ff6f59;outline-offset:2px}
+.sira{display:flex;align-items:center;justify-content:space-between;gap:12px}
+header button{background:rgb(255 255 255/.14);color:inherit}
+.tutar{display:block;margin-top:14px;font-size:15px;color:var(--ust-soluk)}
+.tutar span{display:flex;align-items:baseline;gap:8px;border-bottom:2px solid var(--ust-soluk);color:var(--ust-yazi);font-size:40px;font-weight:700;line-height:1.2}
+.tutar input{flex:1;width:100%;border:0;background:none;padding:4px 0;letter-spacing:-.01em;font-variant-numeric:tabular-nums}
+.tutar input:focus{outline:0}
+.tutar span:focus-within{border-color:#fff}
+.bilgiler{display:flex;justify-content:space-between;gap:12px;margin-top:8px;font-size:14px;color:var(--ust-soluk)}
+.bilgiler p{margin:0}
+.durum{min-height:21px}
+#fiyatTarihi{flex:none}
+.uyari{position:sticky;top:0;z-index:1;margin:0;padding:12px 0;background:var(--zemin);color:var(--hata)}
+.uyari button{margin-left:8px}
+.dagilim{margin-top:16px;padding:16px;border-radius:14px;background:var(--one);color:var(--one-yazi);font-variant-numeric:tabular-nums}
+.dagilim h2{margin:0 0 8px;font-size:15px}
+.dagilim .sira{margin-bottom:10px}
+.dagilim .sira h2{margin:0}
+.dagilim .sira button{margin-block:-8px;background:rgb(127 145 220/.25);color:inherit;font-size:14px}
+.dagilim p{margin:8px 0 0;font-size:14px}
+.dagilim table{width:100%;margin-top:10px;border-collapse:collapse}
+.dagilim th,.dagilim td{padding:4px 0 4px 10px;text-align:right;font-weight:400;white-space:nowrap}
+.dagilim th:first-child{padding-left:0;text-align:left;font-weight:700;white-space:normal;overflow-wrap:anywhere}
+.dagilim thead th{font-size:14px}
+.dagilim tfoot :is(th,td){padding-top:8px;border-top:1px solid currentColor;font-weight:700}
+.dagilim tbody tr:last-child>*{padding-bottom:8px}
+.dagilim .pay{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(78px,auto);gap:12px;align-items:baseline;padding:4px 0;font-size:17px;font-weight:700}
+.dagilim .pay span{overflow-wrap:anywhere}
+.dagilim .pay span:last-child{text-align:right;font-size:14px;font-weight:400}
+.dagilim .toplam{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;column-gap:12px;margin-top:8px;padding-top:10px;border-top:1px solid currentColor}
+.dagilim .toplam b{font-size:24px;line-height:1.2}
+.dagilim .bilgi{display:flex;justify-content:space-between;gap:12px;margin-top:4px;font-size:14px}
+.dagilim .bilgi span{overflow-wrap:anywhere}
+.dagilim .bilgi span:last-child{flex:none}
+ol{list-style:none;margin:16px 0 0;padding:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+ol li{padding:12px;border-radius:14px;background:var(--alan);overflow-wrap:anywhere}
+ol li.ilk{grid-column:1/-1;padding:16px}
+ol .ust{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:8px;font-weight:700;font-size:17px}
+ol .ilk .ust{font-size:24px;gap:12px}
+ol b,ol .fark,ol .alt{font-variant-numeric:tabular-nums}
+ol b,ol .fark{white-space:nowrap}
+ol .fark{color:var(--soluk);font-size:13px;font-weight:400}
+ol .net{display:block;margin:2px 0 6px;font-size:21px;line-height:1.25}
+ol .alt{display:flex;flex-wrap:wrap;justify-content:space-between;column-gap:8px;color:var(--soluk);font-size:13px}
+ol .ilk .alt{font-size:14px}
+.bos{color:var(--soluk);padding:14px 0;margin:0}
+.not{color:var(--soluk);font-size:14px;margin:12px 0 0}
+fieldset{border:1px solid var(--cizgi);border-radius:14px;margin:0 0 12px;padding:14px;display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.kalem{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr) auto;gap:8px;margin-bottom:8px}
+.kalem :is(input,select){margin-top:0}
+.portfoyAlt{display:flex;align-items:center;justify-content:space-between;gap:12px;font-variant-numeric:tabular-nums}
+#portfoyBolum{scroll-margin-top:12px}
+fieldset .genis{grid-column:1/-1;display:flex;align-items:end;gap:10px}
+fieldset .genis label{flex:1}
+main label{display:block;font-size:14px;color:var(--soluk)}
+main :is(input,select){display:block;width:100%;min-height:46px;margin-top:4px;border:1px solid var(--cizgi);border-radius:10px;background:var(--alan);color:var(--yazi);padding:0 12px}
+.sil{color:var(--hata)}
+h3{margin:0;flex:1;align-self:center;font-size:17px;overflow-wrap:anywhere}
+.limit{font-size:14px;color:var(--soluk)}
+.limit b{display:flex;align-items:center;min-height:46px;margin-top:4px;color:var(--yazi);font-size:16px;font-variant-numeric:tabular-nums}
+.aralik{grid-column:1/-1;margin:0;font-size:13px;color:var(--soluk)}
+main{padding-bottom:48px}
+.girissiz :is(#yenile,.tutar,.bilgiler,main){display:none}
+body:not(.girissiz) #giris{display:none}
+#giris{max-width:360px;margin:12vh auto 0;padding:0 16px;display:grid;gap:12px}
+#giris h2{margin:0}
+#giris label{font-size:14px;color:var(--soluk)}
+#giris input{display:block;width:100%;min-height:50px;margin-top:4px;border:1px solid var(--cizgi);border-radius:10px;background:var(--alan);color:var(--yazi);padding:0 12px}
+#giris button{min-height:50px;background:var(--one);color:var(--one-yazi)}
+#giris p{margin:0;min-height:23px;color:var(--hata)}
+</style>
+</head>
+<body class="girissiz">
+<header>
+  <div class="sira">
+    <h1>Günlük getiri</h1>
+    <button id="yenile" type="button" disabled>Oranları yenile</button>
+  </div>
+  <label class="tutar">Tutar
+    <span><input id="tutar" inputmode="numeric" autocomplete="off" disabled>₺</span>
+  </label>
+  <div class="bilgiler">
+    <p class="durum" id="durum" role="status">Yükleniyor…</p>
+    <p id="fiyatTarihi"></p>
+  </div>
+</header>
+<form id="giris">
+  <h2>Giriş</h2>
+  <label>Şifre<input id="sifre" type="password" autocomplete="current-password" required></label>
+  <button id="gir">Gir</button>
+  <p id="girisHata" role="alert"></p>
+</form>
+<main>
+  <p class="uyari" id="ayarUyari" role="alert" hidden><span></span><button type="button">Tekrar dene</button></p>
+  <p class="uyari" id="fonUyari" role="alert" hidden><span></span><button type="button">Tekrar dene</button></p>
+  <section class="dagilim" id="dagilim" hidden></section>
+  <ol id="liste"></ol>
+  <p class="bos" id="fonBekle" hidden>Fon fiyatları TEFAS'tan alınıyor…</p>
+  <p class="not"><span id="fiyatsiz"></span>Tutarlar stopaj sonrası net.</p>
+
+  <section id="ayarlar" hidden>
+    <h2 id="portfoyBolum">Portföyüm</h2>
+    <div id="portfoy"></div>
+    <div class="portfoyAlt"><button id="urunEkle" type="button">Ürün ekle</button><b id="portfoyToplam"></b></div>
+    <h2>Banka oranları</h2>
+    <div id="bankalar"></div>
+    <button id="ekle" type="button">Banka ekle</button>
+  </section>
+</main>
+
+<script>
+{
+const $ = id => document.getElementById(id);
+const para = (n, hane = 2) => n.toLocaleString('tr-TR', {minimumFractionDigits: hane, maximumFractionDigits: hane}) + ' ₺';
+const yuzde = n => '%' + (n * 100).toLocaleString('tr-TR', {minimumFractionDigits: 2, maximumFractionDigits: 2});
+const ondalik = metin => { const n = parseFloat(metin.replace(',', '.')); return n > 0 ? n : 0; };
+const binlik = n => n ? n.toLocaleString('tr-TR', {maximumFractionDigits: 0}) : '';
+const oranYaz = n => n ? (n * 100).toLocaleString('tr-TR', {maximumFractionDigits: 4, useGrouping: false}) : '';
+
+let ayar = null;
+let fonlar = null;
+let limitYazicilar = []; // Tutar değişince banka alanlarındaki alt limiti günceller
+
+const ADRES = 'https://script.google.com/macros/s/AKfycbxSLYwlXDHhtaFji2jR5x5DnCQ7QaOsKtbt5z3lHCGmu7dX9UYtmyLIk8_YfGfSNXsKzQ/exec';
+const SIFRE = 'gunluk-getiri-sifre';
+
+/** Apps Script'teki fonksiyonu çağırır. Şifre kabul edilmezse giriş ekranı açılır. */
+async function sunucu(ad, ...arg) {
+  const sifre = localStorage.getItem(SIFRE) || '';
+  let yanit;
+  try {
+    const r = await fetch(ADRES, {
+      method: 'POST',
+      body: JSON.stringify({sifre, ad, arg}),
+      keepalive: ad === 'mobilAyarKaydet' // Uygulama kapatılırken kayıt yarım kalmasın
+    });
+    yanit = await r.json();
+  } catch (e) {
+    throw new Error('Sunucuya ulaşılamadı, internet bağlantını kontrol et.');
+  }
+  // Geç gelen eski yanıt, o arada girilen yeni şifreyi silmesin.
+  if (yanit.giris && sifre === (localStorage.getItem(SIFRE) || '')) girisIste(yanit.hata);
+  if (yanit.hata) throw new Error(yanit.hata);
+  return yanit.sonuc;
+}
+
+/* ---------- Hesap ---------- */
+
+/** Bankanın "mobil-limit" sekmesindeki dilimleri; "Hadi", "HADI" ve "HADİ" aynı sayılır. */
+function dilimler(ayar, ad) {
+  const anahtar = a => a.trim().toLocaleUpperCase('tr-TR').replace(/İ/g, 'I');
+  return ayar.limitler.filter(d => anahtar(d.banka) === anahtar(ad));
+}
+
+/** Girilen tutarda geçerli alt limit ve oran. Dilimi olmayan bankada elle girilen değerler geçerlidir. */
+function kosul(ayar, b) {
+  const liste = dilimler(ayar, b.ad);
+  if (!liste.length) return {altLimit: b.altLimit, oran: b.oran};
+  const enAz = Math.min(...liste.map(d => d.enAz));
+  if (ayar.anapara < enAz) return {altLimit: enAz, oran: b.oran, not: `En az ${para(enAz, 0)} gerekir`};
+  const dilim = liste.find(d => ayar.anapara <= d.enCok);
+  if (!dilim) return {not: 'Bu tutarın alt limiti tabloda yok'};
+  return {altLimit: dilim.altLimit, oran: Math.max(0, b.oran - dilim.oranDusus), dilim};
+}
+
+function hesapla(ayar, fonlar) {
+  const net = 1 - ayar.stopaj;
+  const bankalar = ayar.bankalar.map(b => {
+    const k = kosul(ayar, b);
+    const ad = b.ad || 'Adsız banka';
+    if (k.altLimit === undefined) return {ad, bilgi: [[k.not, '']]};
+    const faizli = Math.max(0, ayar.anapara - k.altLimit);
+    return {
+      ad,
+      gunluk: faizli * k.oran / 365 * net,
+      bilgi: ayar.anapara && !faizli
+        ? [[k.not || 'Tutar alt limitin altında', '']]
+        : [['Tabela', yuzde(k.oran)], ['Reel', yuzde(ayar.anapara ? faizli * k.oran / ayar.anapara : 0)]]
+    };
+  });
+  const fon = (fonlar || []).filter(f => !f.hata).map(f => ({
+    ad: f.kod,
+    gunluk: ayar.anapara * f.gunluk * net,
+    ay: ayar.anapara * f.ay * net,
+    ayGun: f.ayGun,
+    bilgi: [['Yıllık', yuzde(f.gunluk * 365)]],
+    tarih: f.tarih,
+    gunSayisi: f.gunSayisi
+  }));
+  // Getirisi hesaplanamayan banka sona kalır.
+  return [...bankalar, ...fon].sort((a, b) => (b.gunluk ?? -1e15) - (a.gunluk ?? -1e15));
+}
+
+/** Faiz eklenince üst dilime geçilmesin diye bankada dilim sınırının altında bırakılan pay (500.000 yerine 495.000). */
+const SINIR_PAYI = 0.01;
+
+/**
+ * Tutarı bankalar ve günlük getirisi en yüksek fon arasında, toplam günlük net en yüksek olacak şekilde böler.
+ * Getiri dilim içinde doğrusal arttığı için en iyi dağılımda en çok bir ürün ara değer alır, öbür bankalar
+ * ya boştur ya da bir dilimin üst sınırındadır. Bütün bu birleşimler denenir.
+ * @return {object|null} {gunluk, paylar: [{ad, tutar, gunluk, sinir, gun}]}; gun, işleyen faizin tutarı sınıra ulaştırdığı süre
+ */
+function dagit(ayar, fonlar) {
+  const net = 1 - ayar.stopaj;
+  const fon = fonlar.filter(f => !f.hata).reduce((e, f) => !e || f.gunluk > e.gunluk ? f : e, null);
+  if (!ayar.anapara || !fon) return null;
+
+  const ustSinir = d => Math.floor(d.enCok * (1 - SINIR_PAYI));
+  const bankaPayi = (b, tutar) => {
+    const k = kosul({...ayar, anapara: tutar}, b);
+    if (k.not || (k.dilim && tutar > ustSinir(k.dilim))) return null;
+    const gunluk = Math.max(0, tutar - k.altLimit) * k.oran / 365 * net;
+    const sinir = k.dilim ? k.dilim.enCok : Infinity;
+    return {ad: b.ad || 'Adsız banka', tutar, gunluk, sinir, gun: Math.ceil((sinir - tutar) / gunluk)};
+  };
+  const doluPaylar = ayar.bankalar.map(b => dilimler(ayar, b.ad)
+    .map(ustSinir).filter(t => t <= ayar.anapara).map(t => bankaPayi(b, t)).filter(Boolean));
+
+  let enIyi = null;
+  const dene = paylar => {
+    const gunluk = paylar.reduce((t, p) => t + p.gunluk, 0);
+    const fark = enIyi ? gunluk - enIyi.gunluk : 1;
+    // Kuruş farkı yoksa az parçalı dağılım seçilir.
+    if (fark > 0.005 || (fark > -0.005 && paylar.length < enIyi.paylar.length)) enIyi = {gunluk, paylar};
+  };
+  // kalanAlan: artan tutarı alan bankanın sırası; -1 ise fon alır
+  const tara = (sira, kalan, paylar, kalanAlan) => {
+    if (sira === ayar.bankalar.length) {
+      if (!kalan) return dene(paylar);
+      const son = kalanAlan < 0
+        ? {ad: fon.kod, tutar: kalan, gunluk: kalan * fon.gunluk * net, gun: Infinity}
+        : bankaPayi(ayar.bankalar[kalanAlan], kalan);
+      if (son) dene([...paylar, son]);
+      return;
+    }
+    tara(sira + 1, kalan, paylar, kalanAlan);
+    if (sira === kalanAlan) return;
+    for (const p of doluPaylar[sira]) if (p.tutar <= kalan) tara(sira + 1, kalan - p.tutar, [...paylar, p], kalanAlan);
+  };
+  for (let i = -1; i < ayar.bankalar.length; i++) tara(0, ayar.anapara, [], i);
+  enIyi.paylar.sort((a, b) => b.tutar - a.tutar);
+  return enIyi;
+}
+
+/** Bir üründe duran tutarın günlük neti; ürün bulunamazsa ya da getirisi bilinmiyorsa null. */
+function urunGunluk(ayar, fonlar, urun, tutar) {
+  if (!tutar) return 0;
+  const net = 1 - ayar.stopaj;
+  const banka = urun && ayar.bankalar.find(b => b.ad === urun);
+  if (banka) {
+    const k = kosul({...ayar, anapara: tutar}, banka);
+    return k.altLimit === undefined ? null : Math.max(0, tutar - k.altLimit) * k.oran / 365 * net;
+  }
+  const fon = fonlar.find(f => f.kod === urun && !f.hata);
+  return fon ? tutar * fon.gunluk * net : null;
+}
+
+/**
+ * Portföyü önerilen dağılımla karşılaştırır.
+ * @return {object} {satirlar: [{ad, simdi, oneri}], bilinmeyen: [ad], gunluk, fark, kayip, cikisGun};
+ *     kayip, yer değiştiren para 1 gün getirisiz kalırsa kaybedilen tutar; cikisGun, bu kaybın kaç günde kapanacağı (kayıp yoksa 0)
+ */
+function karsilastir(ayar, fonlar, oneri) {
+  // Aynı ürünün tutarları toplanır; banka listede iki kez varsa iki ayrı hesap sayılır.
+  const tutarlar = (ad, liste) => {
+    const hesap = Array(Math.max(1, ayar.bankalar.filter(b => b.ad === ad).length)).fill(0);
+    liste.filter(p => (p.urun ?? p.ad) === ad).forEach((p, i) => { hesap[Math.min(i, hesap.length - 1)] += p.tutar; });
+    return hesap.sort((a, b) => b - a);
+  };
+  const satirlar = [...new Set([...ayar.portfoy.map(p => p.urun), ...oneri.paylar.map(p => p.ad)])]
+    .flatMap(ad => {
+      const yeni = tutarlar(ad, oneri.paylar);
+      return tutarlar(ad, ayar.portfoy).map((simdi, i) => ({ad, simdi, oneri: yeni[i]}));
+    })
+    .filter(s => s.simdi || s.oneri)
+    .sort((a, b) => Math.max(b.simdi, b.oneri) - Math.max(a.simdi, a.oneri));
+  const bilinmeyen = satirlar.filter(s => urunGunluk(ayar, fonlar, s.ad, s.simdi) === null).map(s => s.ad);
+  if (bilinmeyen.length) return {satirlar, bilinmeyen};
+
+  const toplam = tutar => satirlar.reduce((t, s) => t + urunGunluk(ayar, fonlar, s.ad, tutar(s)), 0);
+  const gunluk = toplam(s => s.simdi);
+  const fark = oneri.gunluk - gunluk;
+  const kayip = gunluk - toplam(s => Math.min(s.simdi, s.oneri));
+  return {satirlar, bilinmeyen, gunluk, fark, kayip, cikisGun: fark >= 0.005 && kayip > 0 ? Math.ceil(kayip / fark) : 0};
+}
+
+/** Getirisi en yüksek 3 fonu seçer; GTL aralarında değilse onu da ekler. */
+function secilenFonlar(fonlar) {
+  const sirali = fonlar.filter(f => !f.hata).sort((a, b) => b.gunluk - a.gunluk);
+  return sirali.filter((f, i) => i < 3 || f.kod === 'GTL');
+}
+
+/* ---------- Liste ---------- */
+
+function oge(etiket, sinif, ...icerik) {
+  const e = document.createElement(etiket);
+  if (sinif) e.className = sinif;
+  e.append(...icerik);
+  return e;
+}
+const gunAy = tarih => new Date(tarih).toLocaleDateString('tr-TR', {day: 'numeric', month: 'long', timeZone: 'UTC'});
+const satir = (sol, sag) => oge('div', 'alt', oge('span', '', sol), oge('span', '', sag));
+
+const portfoyToplami = () => ayar.portfoy.reduce((t, p) => t + p.tutar, 0);
+const bilgiSatiri = ([ad, deger]) => oge('div', 'bilgi', oge('span', '', ad), oge('span', '', deger));
+
+/** Kutunun başlığı. Düğme portföy alanına götürür; başka bir tutar deneniyorsa portföyün tutarına döndürür. */
+function kutuBasligi(metin) {
+  const toplam = portfoyToplami();
+  const farkli = toplam > 0 && toplam !== ayar.anapara;
+  const dugme = oge('button', '', farkli ? 'Portföye dön' : 'Portföyüm');
+  dugme.type = 'button';
+  dugme.addEventListener('click', () => {
+    if (!farkli) return $('portfoyBolum').scrollIntoView({behavior: 'smooth'});
+    portfoydenTutar();
+    degisti();
+  });
+  return oge('div', 'sira', oge('h2', '', metin), dugme);
+}
+
+/** Kutunun portföy girilmişken görünen hâli: şimdiki ve önerilen dağılım yan yana. */
+function karsilastirmaGoster(oneri) {
+  const k = karsilastir(ayar, fonlar, oneri);
+  const sira = (hucre, ...h) => oge('tr', '', oge('th', '', h[0]), ...h.slice(1).map(x => oge(hucre, '', x)));
+  const tutar = n => binlik(n) || '–';
+  const adi = ad => ad || 'Ürün seçilmemiş';
+  const notlar = [];
+  if (k.bilinmeyen.length) {
+    notlar.push(oge('p', '', `Getirisi bilinmediği için karşılaştırılamadı: ${k.bilinmeyen.map(adi).join(', ')}`));
+  } else if (k.fark >= 0.005) {
+    notlar.push(oge('div', 'toplam', oge('span', '', 'Değiştirirsen günde'), oge('b', '', '+' + para(k.fark))));
+    notlar.push(bilgiSatiri(['30 günde', '+' + para(k.fark * 30, 0)]));
+    if (k.cikisGun) {
+      notlar.push(bilgiSatiri(['Geçişte 1 gün kaybın', para(k.kayip, 0)]));
+      notlar.push(bilgiSatiri(['Kaybı kapatma süresi', `${binlik(k.cikisGun)} gün`]));
+    }
+  } else if (k.fark > -0.005) {
+    notlar.push(oge('p', '', 'Portföyün zaten en yüksek getirili dağılımda.'));
+  } else {
+    notlar.push(bilgiSatiri(['Şimdiki daha yüksek (sınırı aşar)', para(-k.fark)]));
+  }
+  $('dagilim').replaceChildren(kutuBasligi('Karşılaştırma'),
+    oge('table', '',
+      oge('thead', '', sira('th', '', 'Şimdi', 'Öneri')),
+      oge('tbody', '', ...k.satirlar.map(s => sira('td', adi(s.ad), tutar(s.simdi), tutar(s.oneri)))),
+      oge('tfoot', '', sira('td', 'Günlük net', k.bilinmeyen.length ? '–' : para(k.gunluk), para(oneri.gunluk)))),
+    ...notlar,
+    ...sinirNotlari(oneri).map(bilgiSatiri));
+}
+
+const sinirNotlari = d => d.paylar.filter(p => p.gun <= 30).map(p => [`${p.ad} faizini çek`, `${p.gun} gün dolmadan`]);
+
+/** En yüksek getirili dağılım kutusu; enIyiTek, tutarın tamamı tek üründe olduğundaki en iyi sonuçtur. */
+function dagilimGoster(enIyiTek) {
+  const kutu = $('dagilim');
+  kutu.hidden = !ayar.anapara && !portfoyToplami();
+  if (kutu.hidden) return;
+  if (!ayar.anapara) return kutu.replaceChildren(kutuBasligi('Tutar boş'));
+  const baslik = kutuBasligi('En yüksek getirili dağılım');
+  const d = dagit(ayar, fonlar || []);
+  if (!d) return kutu.replaceChildren(baslik, oge('p', '', fonlar ? 'Fon fiyatı alınamadığı için hesaplanamadı.' : 'Fon fiyatları gelince hesaplanır.'));
+  if (portfoyToplami() === ayar.anapara) return karsilastirmaGoster(d);
+
+  const kazanc = d.gunluk - enIyiTek.gunluk;
+  const notlar = [];
+  if (d.paylar.length > 1 && kazanc >= 0.005) notlar.push([`Hepsi ${enIyiTek.ad} olsa`, para(enIyiTek.gunluk)]);
+  else if (kazanc <= -0.005) notlar.push([`Hepsi ${enIyiTek.ad} olsa (sınırı aşar)`, para(enIyiTek.gunluk)]);
+  notlar.push(['30 günde', para(d.gunluk * 30, 0)]);
+  notlar.push(...sinirNotlari(d));
+  kutu.replaceChildren(baslik,
+    ...d.paylar.map(p => oge('div', 'pay', oge('span', '', p.ad), oge('span', '', para(p.tutar, 0)), oge('span', '', para(p.gunluk)))),
+    oge('div', 'toplam', oge('span', '', 'Toplam günlük net'), oge('b', '', para(d.gunluk))),
+    ...notlar.map(bilgiSatiri));
+}
+
+function listele() {
+  const tumFonlar = fonlar || [];
+  const sirali = hesapla(ayar, secilenFonlar(tumFonlar));
+  const sonTarih = tumFonlar.reduce((t, f) => f.tarih > t ? f.tarih : t, '');
+  const satirlar = sirali.map((s, i) => {
+    if (s.gunluk === undefined) return oge('li', '', oge('div', 'ust', s.ad), oge('b', 'net', '–'), satir(...s.bilgi[0]));
+    const ust = i
+      ? [oge('div', 'ust', oge('span', '', s.ad), oge('span', 'fark', para(s.gunluk - sirali[0].gunluk))), oge('b', 'net', para(s.gunluk))]
+      : [oge('div', 'ust', oge('span', '', s.ad), oge('b', '', para(s.gunluk))), satir('', 'günlük net')];
+    const alt = [...s.bilgi, ['30 günde', para(s.gunluk * 30, 0)]];
+    if (s.ay !== undefined) alt.push([`Son ${s.ayGun} gün`, para(s.ay, 0)]);
+    if (s.tarih < sonTarih) alt.push(['Fiyat eski', gunAy(s.tarih)]);
+    if (s.gunSayisi > 1) alt.push([`${s.gunSayisi} günün ortalaması`, '']);
+    return oge('li', i ? '' : 'ilk', ...ust, ...alt.map(a => satir(...a)));
+  });
+  limitYazicilar.forEach(yaz => yaz());
+  portfoyYaz();
+  dagilimGoster(sirali[0]);
+  const hatali = tumFonlar.filter(f => f.hata);
+  const hataliGtl = hatali.filter(f => f.kod === 'GTL').map(f =>
+    oge('li', '', oge('div', 'ust', f.kod), oge('b', 'net', '–'), satir(f.hata, '')));
+  $('liste').replaceChildren(...satirlar, ...hataliGtl);
+  $('fiyatTarihi').textContent = sonTarih ? `Fonlar: ${gunAy(sonTarih)}` : '';
+  $('fiyatsiz').textContent = hatali.length ? `Fiyatı alınamayan: ${hatali.map(f => f.kod).join(', ')}. ` : '';
+}
+
+/* ---------- Kaydetme ---------- */
+
+let zamanlayici = 0, kaydediliyor = false, bekleyen = false;
+const yanitsiz = new Set(); // Yanıtı gelmeyen kayıtların içeriği
+const icerik = a => JSON.stringify([a.anapara, a.bankalar, a.portfoy.filter(p => p.urun || p.tutar)]);
+const girissiz = () => document.body.classList.contains('girissiz');
+
+function degisti() {
+  listele();
+  bekleyen = true;
+  $('durum').textContent = 'Kaydediliyor…';
+  clearTimeout(zamanlayici);
+  zamanlayici = setTimeout(kaydet, 900);
+}
+
+async function kaydet() {
+  clearTimeout(zamanlayici);
+  if (!bekleyen || kaydediliyor || girissiz()) return;
+  bekleyen = false;
+  kaydediliyor = true;
+  try {
+    // Sheet'teki "Alt Limit" sütunu da hesapta kullanılan değeri göstersin.
+    const bankalar = ayar.bankalar.map(b => {
+      const k = kosul(ayar, b);
+      return k.dilim ? {...b, altLimit: k.altLimit} : b;
+    });
+    yanitsiz.add(icerik({...ayar, bankalar}));
+    const yanit = await sunucu('mobilAyarKaydet', {...ayar, bankalar});
+    if (yanit.cakisma) {
+      const guncel = await sunucu('mobilAyarOku');
+      if (yanitsiz.has(icerik(guncel))) {
+        // Kayıt daha önce yazılmış, yalnız yanıtı gelmemiş; başkası değiştirmedi.
+        yanitsiz.clear();
+        ayar.surum = guncel.surum;
+        bekleyen = true;
+        clearTimeout(zamanlayici);
+        zamanlayici = setTimeout(kaydet);
+        return;
+      }
+      yanitsiz.clear();
+      // Yanıt beklenirken yazılanlar da eski ayara ait; kaydedilmez.
+      bekleyen = false;
+      clearTimeout(zamanlayici);
+      ayarGoster(guncel);
+      $('durum').textContent = 'Ayarlar başka yerde değişmiş. Güncel hâli yüklendi, değişikliğini yeniden gir.';
+      return;
+    }
+    ayar.surum = yanit.surum;
+    yanitsiz.clear();
+    if (!bekleyen) $('durum').textContent = 'Kaydedildi';
+    uyar('ayarUyari', '');
+  } catch (e) {
+    bekleyen = true;
+    $('durum').textContent = '';
+    uyar('ayarUyari', 'Değişiklik kaydedilemedi. ' + e.message, kaydet);
+    return;
+  } finally {
+    kaydediliyor = false;
+  }
+  if (bekleyen) kaydet();
+}
+window.addEventListener('online', () => kaydet());
+
+function uyar(id, metin, tekrar) {
+  const u = $(id);
+  u.hidden = !metin;
+  u.firstElementChild.textContent = metin;
+  u.lastElementChild.onclick = () => { uyar(id, ''); tekrar(); };
+}
+
+/* ---------- Alanlar ---------- */
+
+/** Tutarı yazarken binlik noktaları ekler, imleci yerinde tutar. Virgülden sonrası yazılabilir ama hesaba katılmaz. */
+function tutarAlani(alan, yaz) {
+  alan.addEventListener('input', () => {
+    const sagda = alan.value.slice(alan.selectionStart).replace(/\D/g, '').length;
+    const [tam, kurus] = alan.value.split(',');
+    const rakamlar = tam.replace(/\D/g, '');
+    // Baştaki rakamlar silinince kalan sıfırlar korunur: 100.000 → 000 → 200.000
+    alan.value = rakamlar.replace(/\B(?=(\d{3})+$)/g, '.')
+      + (kurus === undefined ? '' : ',' + kurus.replace(/\D/g, '').slice(0, 2));
+    let konum = alan.value.length;
+    for (let kalan = sagda; kalan > 0 && konum > 0;) if (/\d/.test(alan.value[--konum])) kalan--;
+    // İmleç noktanın sağında kalırsa silme tuşu yalnız noktayı siler ve takılır.
+    if (alan.value[konum - 1] === '.') konum--;
+    alan.setSelectionRange(konum, konum);
+    yaz(Number(rakamlar));
+    degisti();
+  });
+  alan.addEventListener('blur', () => { alan.value = binlik(Number(alan.value.split(',')[0].replace(/\D/g, ''))); });
+}
+function oranAlani(alan, yaz) {
+  alan.addEventListener('input', () => { yaz(Math.min(ondalik(alan.value) / 100, 1)); degisti(); });
+}
+function alan(etiket, mod, deger) {
+  const g = oge('input');
+  g.inputMode = mod;
+  g.autocomplete = 'off';
+  g.value = deger;
+  return [oge('label', '', etiket, g), g];
+}
+
+/** İkinci dokunuşta silen düğme. */
+function silDugmesi(is) {
+  const sil = oge('button', 'sil', 'Sil');
+  sil.type = 'button';
+  sil.addEventListener('click', () => {
+    if (sil.dataset.emin) return is();
+    sil.dataset.emin = 1;
+    sil.textContent = 'Silinsin mi?';
+    setTimeout(() => { delete sil.dataset.emin; sil.textContent = 'Sil'; }, 3000);
+  });
+  return sil;
+}
+
+/** Üstteki tutar portföyün toplamı olur. */
+function portfoydenTutar() {
+  ayar.anapara = portfoyToplami();
+  $('tutar').value = binlik(ayar.anapara);
+}
+
+function portfoyCiz() {
+  $('portfoy').replaceChildren(...ayar.portfoy.map(p => {
+    const urun = oge('select');
+    urun.setAttribute('aria-label', 'Ürün');
+    urun.addEventListener('change', () => { p.urun = urun.value; degisti(); });
+    const [, tutar] = alan('', 'numeric', binlik(p.tutar));
+    tutar.setAttribute('aria-label', 'Tutar (₺)');
+    tutar.placeholder = 'Tutar';
+    tutarAlani(tutar, n => { p.tutar = n; portfoydenTutar(); });
+    return oge('div', 'kalem', urun, tutar, silDugmesi(() => {
+      ayar.portfoy = ayar.portfoy.filter(x => x !== p);
+      // Son ürün silinince üstteki tutar olduğu gibi kalır.
+      if (portfoyToplami()) portfoydenTutar();
+      portfoyCiz();
+      degisti();
+    }));
+  }));
+}
+
+/** Portföy toplamını ve ürün seçeneklerini günceller; yazılan alanlara dokunmaz. */
+function portfoyYaz() {
+  const toplam = portfoyToplami();
+  $('portfoyToplam').textContent = toplam ? `Toplam ${para(toplam, 0)}` : '';
+  const urunler = [...ayar.bankalar.map(b => b.ad), ...(fonlar || []).map(f => f.kod)].filter(Boolean);
+  [...$('portfoy').querySelectorAll('select')].forEach((secim, i) => {
+    const secili = ayar.portfoy[i].urun;
+    // Fonlar yüklenmeden ya da ürün listeden çıkınca seçim kaybolmasın.
+    const liste = [...new Set(secili ? [...urunler, secili] : ['', ...urunler])];
+    if (secim.dataset.liste !== JSON.stringify(liste)) {
+      secim.dataset.liste = JSON.stringify(liste);
+      secim.replaceChildren(...liste.map(u => new Option(u || 'Ürün seç', u)));
+    }
+    secim.value = secili;
+  });
+}
+
+function bankalariCiz() {
+  limitYazicilar = [];
+  $('bankalar').replaceChildren(...ayar.bankalar.map(b => {
+    const dilimli = dilimler(ayar, b.ad).length > 0;
+    const [oranL, oran] = alan('Tabela faizi (%)', 'decimal', oranYaz(b.oran));
+    oranAlani(oran, n => b.oran = n);
+
+    const sil = silDugmesi(() => {
+      ayar.bankalar = ayar.bankalar.filter(x => x !== b);
+      bankalariCiz();
+      degisti();
+    });
+
+    if (dilimli) {
+      const limit = oge('b'), aralik = oge('p', 'aralik');
+      limitYazicilar.push(() => {
+        const k = kosul(ayar, b);
+        limit.textContent = k.dilim ? para(k.altLimit, 0) : '–';
+        aralik.textContent = k.not || `${binlik(k.dilim.enAz)} – ${para(k.dilim.enCok, 0)} dilimi`
+          + (k.dilim.oranDusus ? `. Bu dilimde oran ${yuzde(k.oran)}` : '');
+      });
+      return oge('fieldset', '', oge('div', 'genis', oge('h3', '', b.ad), sil), oranL,
+        oge('div', 'limit', 'Alt limit', limit), aralik);
+    }
+
+    const [adL, ad] = alan('Banka', 'text', b.ad);
+    const [limitL, limit] = alan('Alt limit (₺)', 'numeric', binlik(b.altLimit));
+    ad.maxLength = 40;
+    // Bankanın adı değişince portföydeki karşılığı da değişir.
+    let bagli = [];
+    ad.addEventListener('focus', () => {
+      const tek = b.ad && ayar.bankalar.filter(x => x.ad === b.ad).length === 1;
+      bagli = tek ? ayar.portfoy.filter(p => p.urun === b.ad) : [];
+    });
+    ad.addEventListener('input', () => {
+      b.ad = ad.value;
+      bagli.forEach(p => { p.urun = b.ad; });
+      degisti();
+    });
+    // Limit tablosu olan bir banka adı yazılınca alt limit kendiliğinden gelir.
+    ad.addEventListener('change', () => setTimeout(() => {
+      if (!dilimler(ayar, b.ad).length) return;
+      const oranda = document.activeElement === oran;
+      const sira = ayar.bankalar.indexOf(b);
+      bankalariCiz();
+      listele();
+      if (oranda) $('bankalar').children[sira].querySelector('input').focus();
+    }));
+    tutarAlani(limit, n => b.altLimit = n);
+    return oge('fieldset', '', oge('div', 'genis', adL, sil), oranL, limitL);
+  }));
+}
+
+/* ---------- Açılış ---------- */
+
+async function fonlariAl(yenile) {
+  $('yenile').disabled = true;
+  $('fonBekle').hidden = false;
+  try {
+    fonlar = await sunucu('mobilFonOku', yenile);
+    listele();
+    uyar('fonUyari', '');
+    if (!bekleyen && !kaydediliyor) $('durum').textContent = yenile ? 'Oranlar yenilendi' : '';
+  } catch (e) {
+    uyar('fonUyari', 'Fon fiyatları alınamadı; liste yalnız bankaları gösteriyor olabilir.', () => fonlariAl(true));
+  }
+  $('fonBekle').hidden = true;
+  $('yenile').disabled = false;
+}
+
+function girisIste(metin) {
+  localStorage.removeItem(SIFRE);
+  $('girisHata').textContent = metin;
+  document.body.classList.add('girissiz');
+}
+
+async function gir(e) {
+  e.preventDefault();
+  localStorage.setItem(SIFRE, $('sifre').value.trim());
+  $('gir').disabled = true;
+  $('girisHata').textContent = '';
+  try {
+    const yeni = await sunucu('mobilAyarOku');
+    $('sifre').value = '';
+    uyar('ayarUyari', '');
+    $('durum').textContent = '';
+    document.body.classList.remove('girissiz');
+    // Şifre sorulurken bekleyen değişiklik kaybolmasın.
+    if (ayar && bekleyen) kaydet();
+    else ayarGoster(yeni);
+    fonlariAl(false);
+  } catch (hata) {
+    $('girisHata').textContent = hata.message;
+  }
+  $('gir').disabled = false;
+}
+
+async function basla() {
+  $('durum').textContent = 'Yükleniyor…';
+  try {
+    ayarGoster(await sunucu('mobilAyarOku'));
+  } catch (e) {
+    $('durum').textContent = '';
+    uyar('ayarUyari', 'Ayarlar okunamadı. ' + e.message, basla);
+    return;
+  }
+  $('durum').textContent = '';
+  fonlariAl(false);
+}
+
+function ayarGoster(yeni) {
+  ayar = yeni;
+  $('tutar').value = binlik(ayar.anapara);
+  $('tutar').disabled = false;
+  $('ayarlar').hidden = false;
+  portfoyCiz();
+  bankalariCiz();
+  listele();
+}
+
+/** Arka planda kalan sayfaya dönülünce ayarları tazeler. */
+async function tazele() {
+  if (!ayar || bekleyen || kaydediliyor || girissiz()) return;
+  const eski = ayar.surum;
+  try {
+    const yeni = await sunucu('mobilAyarOku');
+    if (!bekleyen && !kaydediliyor && ayar.surum === eski && yeni.surum !== eski) ayarGoster(yeni);
+  } catch (e) { /* Kayıt sırasında sürüm yine karşılaştırılır. */ }
+}
+
+tutarAlani($('tutar'), n => ayar.anapara = n);
+$('yenile').addEventListener('click', () => fonlariAl(true));
+$('urunEkle').addEventListener('click', () => {
+  ayar.portfoy.push({urun: '', tutar: 0});
+  portfoyCiz();
+  portfoyYaz();
+  $('portfoy').lastElementChild.querySelector('select').focus();
+});
+$('ekle').addEventListener('click', () => {
+  ayar.bankalar.push({ad: '', oran: 0, altLimit: 0});
+  bankalariCiz();
+  degisti();
+  $('bankalar').lastElementChild.querySelector('input').focus();
+});
+const acilis = Date.now();
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) return kaydet();
+  // Uygulama telefonda günlerce açık kalabilir; yeni sürüm ancak sayfa yeniden yüklenince gelir.
+  if (Date.now() - acilis > 12 * 3600e3 && !bekleyen && !kaydediliyor) return location.reload();
+  tazele();
+});
+$('giris').addEventListener('submit', gir);
+if (localStorage.getItem(SIFRE)) {
+  document.body.classList.remove('girissiz');
+  basla();
+}
+}
+</script>
+</body>
+</html>

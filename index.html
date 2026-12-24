@@ -29,10 +29,17 @@ button:disabled{opacity:.55;cursor:default}
 :focus-visible{outline:3px solid #ff6f59;outline-offset:2px}
 .sira{display:flex;align-items:center;justify-content:space-between;gap:12px}
 header button{background:rgb(255 255 255/.14);color:inherit}
+.kisiler{display:flex;gap:4px;min-height:52px;margin-top:14px;padding:4px;border-radius:14px;background:rgb(0 0 0/.24)}
+.kisiler button{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;background:none;color:var(--ust-soluk)}
+.kisiler [aria-pressed=true]{background:var(--one);color:var(--one-yazi)}
+.kisisiz .kisiler{padding:0;gap:10px;background:none}
+.kisisiz .kisiler button{min-height:56px;background:var(--one);color:var(--one-yazi)}
+#kisiSor{margin:18px 0 0;font-size:20px;font-weight:700}
 .tutar{display:block;margin-top:14px;font-size:15px;color:var(--ust-soluk)}
 .tutar span{display:flex;align-items:baseline;gap:8px;border-bottom:2px solid var(--ust-soluk);color:var(--ust-yazi);font-size:40px;font-weight:700;line-height:1.2}
 .tutar input{flex:1;width:100%;border:0;background:none;padding:4px 0;letter-spacing:-.01em;font-variant-numeric:tabular-nums}
 .tutar input:focus{outline:0}
+.tutar input::placeholder{color:rgb(255 255 255/.35)}
 .tutar span:focus-within{border-color:#fff}
 .bilgiler{display:flex;justify-content:space-between;gap:12px;margin-top:8px;font-size:14px;color:var(--ust-soluk)}
 .bilgiler p{margin:0}
@@ -88,7 +95,9 @@ h3{margin:0;flex:1;align-self:center;font-size:17px;overflow-wrap:anywhere}
 .limit b{display:flex;align-items:center;min-height:46px;margin-top:4px;color:var(--yazi);font-size:16px;font-variant-numeric:tabular-nums}
 .aralik{grid-column:1/-1;margin:0;font-size:13px;color:var(--soluk)}
 main{padding-bottom:48px}
-.girissiz :is(#yenile,.tutar,.bilgiler,main){display:none}
+.girissiz :is(#yenile,.kisiler,.tutar,.bilgiler,main){display:none}
+.kisisiz :is(#yenile,.tutar,#fiyatTarihi,main>:not(.uyari)){display:none}
+body:is(.girissiz,:not(.kisisiz)) #kisiSor{display:none}
 body:not(.girissiz) #giris{display:none}
 #giris{max-width:360px;margin:12vh auto 0;padding:0 16px;display:grid;gap:12px}
 #giris h2{margin:0}
@@ -104,8 +113,10 @@ body:not(.girissiz) #giris{display:none}
     <h1>Günlük getiri</h1>
     <button id="yenile" type="button" disabled>Oranları yenile</button>
   </div>
+  <p id="kisiSor">Kim kullanıyor?</p>
+  <div class="kisiler" id="kisiler" role="group" aria-label="Kişi"></div>
   <label class="tutar">Tutar
-    <span><input id="tutar" inputmode="numeric" autocomplete="off" disabled>₺</span>
+    <span><input id="tutar" placeholder="Tutar yaz" inputmode="numeric" autocomplete="off" disabled>₺</span>
   </label>
   <div class="bilgiler">
     <p class="durum" id="durum" role="status">Yükleniyor…</p>
@@ -151,6 +162,9 @@ let limitYazicilar = []; // Tutar değişince banka alanlarındaki alt limiti g�
 
 const ADRES = 'https://script.google.com/macros/s/AKfycbxSLYwlXDHhtaFji2jR5x5DnCQ7QaOsKtbt5z3lHCGmu7dX9UYtmyLIk8_YfGfSNXsKzQ/exec';
 const SIFRE = 'gunluk-getiri-sifre';
+const KISI = 'gunluk-getiri-kisi';
+/** Telefonun kullanıcısı; hiç seçilmediyse boş. */
+const kisi = () => localStorage.getItem(KISI) || '';
 
 /** Apps Script'teki fonksiyonu çağırır. Şifre kabul edilmezse giriş ekranı açılır. */
 async function sunucu(ad, ...arg) {
@@ -431,7 +445,7 @@ function listele() {
 
 let zamanlayici = 0, kaydediliyor = false, bekleyen = false;
 const yanitsiz = new Set(); // Yanıtı gelmeyen kayıtların içeriği
-const icerik = a => JSON.stringify([a.anapara, a.bankalar, a.portfoy.filter(p => p.urun || p.tutar)]);
+const icerik = a => JSON.stringify([a.kisi, a.anapara, a.bankalar, a.portfoy.filter(p => p.urun || p.tutar)]);
 const girissiz = () => document.body.classList.contains('girissiz');
 
 function degisti() {
@@ -448,15 +462,10 @@ async function kaydet() {
   bekleyen = false;
   kaydediliyor = true;
   try {
-    // Sheet'teki "Alt Limit" sütunu da hesapta kullanılan değeri göstersin.
-    const bankalar = ayar.bankalar.map(b => {
-      const k = kosul(ayar, b);
-      return k.dilim ? {...b, altLimit: k.altLimit} : b;
-    });
-    yanitsiz.add(icerik({...ayar, bankalar}));
-    const yanit = await sunucu('mobilAyarKaydet', {...ayar, bankalar});
+    yanitsiz.add(icerik(ayar));
+    const yanit = await sunucu('mobilAyarKaydet', ayar);
     if (yanit.cakisma) {
-      const guncel = await sunucu('mobilAyarOku');
+      const guncel = await sunucu('mobilAyarOku', ayar.kisi);
       if (yanitsiz.has(icerik(guncel))) {
         // Kayıt daha önce yazılmış, yalnız yanıtı gelmemiş; başkası değiştirmedi.
         yanitsiz.clear();
@@ -489,6 +498,47 @@ async function kaydet() {
   if (bekleyen) kaydet();
 }
 window.addEventListener('online', () => kaydet());
+
+/* ---------- Kişi ---------- */
+
+function kisileriCiz() {
+  document.body.classList.toggle('kisisiz', !ayar.kisi);
+  $('kisiler').replaceChildren(...ayar.kisiler.map(ad => {
+    const b = oge('button', '', ad);
+    b.type = 'button';
+    b.setAttribute('aria-pressed', ad === ayar.kisi);
+    b.addEventListener('click', () => kisiSec(ad));
+    return b;
+  }));
+}
+
+/** Başka kişiye geçer. Önce bekleyen değişiklik kaydedilir; kaydedilemezse geçilmez. */
+async function kisiSec(ad) {
+  if (ad === ayar.kisi) return;
+  const onceki = ayar;
+  // Geçiş sürerken yazılan, yanlış kişiye kaydedilmesin.
+  document.body.inert = true;
+  uyar('ayarUyari', '');
+  $('durum').textContent = 'Yükleniyor…';
+  try {
+    while (bekleyen || kaydediliyor) {
+      kaydet();
+      await new Promise(r => setTimeout(r, 50));
+      if (!$('ayarUyari').hidden) return;
+    }
+    if (ayar !== onceki) return; // Kayıt çakıştı; iletisi görünsün.
+    const yeni = await sunucu('mobilAyarOku', ad);
+    localStorage.setItem(KISI, yeni.kisi);
+    yanitsiz.clear();
+    ayarGoster(yeni);
+    $('durum').textContent = '';
+  } catch (e) {
+    $('durum').textContent = '';
+    uyar('ayarUyari', `${ad} açılamadı. ${e.message}`, () => kisiSec(ad));
+  } finally {
+    document.body.inert = false;
+  }
+}
 
 function uyar(id, metin, tekrar) {
   const u = $(id);
@@ -666,7 +716,7 @@ async function gir(e) {
   $('gir').disabled = true;
   $('girisHata').textContent = '';
   try {
-    const yeni = await sunucu('mobilAyarOku');
+    const yeni = await sunucu('mobilAyarOku', kisi());
     $('sifre').value = '';
     uyar('ayarUyari', '');
     $('durum').textContent = '';
@@ -684,7 +734,7 @@ async function gir(e) {
 async function basla() {
   $('durum').textContent = 'Yükleniyor…';
   try {
-    ayarGoster(await sunucu('mobilAyarOku'));
+    ayarGoster(await sunucu('mobilAyarOku', kisi()));
   } catch (e) {
     $('durum').textContent = '';
     uyar('ayarUyari', 'Ayarlar okunamadı. ' + e.message, basla);
@@ -696,6 +746,7 @@ async function basla() {
 
 function ayarGoster(yeni) {
   ayar = yeni;
+  kisileriCiz();
   $('tutar').value = binlik(ayar.anapara);
   $('tutar').disabled = false;
   $('ayarlar').hidden = false;
@@ -709,7 +760,7 @@ async function tazele() {
   if (!ayar || bekleyen || kaydediliyor || girissiz()) return;
   const eski = ayar.surum;
   try {
-    const yeni = await sunucu('mobilAyarOku');
+    const yeni = await sunucu('mobilAyarOku', ayar.kisi);
     if (!bekleyen && !kaydediliyor && ayar.surum === eski && yeni.surum !== eski) ayarGoster(yeni);
   } catch (e) { /* Kayıt sırasında sürüm yine karşılaştırılır. */ }
 }

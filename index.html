@@ -10,13 +10,18 @@
 <link rel="icon" href="simge-192.png">
 <link rel="apple-touch-icon" href="simge-192.png">
 <script>
-/** Kişinin renk, tema ve fon dönemi seçimi bu telefonda saklanır. Sayfa çizilmeden uygulanır ki renk sonradan değişmesin. */
+/**
+ * Kişinin renk, tema ve fon dönemi seçimi. Aslı tablodadır; bu telefondaki kopyası, sayfa çizilmeden uygulanır ki renk
+ * sonradan değişmesin. tablo, tablodaki bilinen son değerdir; seçim ondan farklıysa henüz yazılmamıştır.
+ */
 const gorunum = {
   sistem: matchMedia('(prefers-color-scheme: light)'),
-  anahtar: () => 'gunluk-getiri-gorunum-' + (localStorage.getItem('gunluk-getiri-kisi') || ''),
-  oku() { return {tema: 'koyu', palet: 'mavi', donem: 'hafta', ...JSON.parse(localStorage.getItem(this.anahtar()))}; },
-  yaz(secim) {
-    localStorage.setItem(this.anahtar(), JSON.stringify({...this.oku(), ...secim}));
+  kisi: localStorage.getItem('gunluk-getiri-kisi') || '', // Başka sekmede başka kişi açık olabilir
+  anahtar(kisi = this.kisi) { return 'gunluk-getiri-gorunum-' + kisi; },
+  kayit(kisi) { return localStorage.getItem(this.anahtar(kisi)); },
+  oku(kisi) { return {tema: 'koyu', palet: 'mavi', donem: 'hafta', ...JSON.parse(this.kayit(kisi))}; },
+  yaz(secim, kisi) {
+    localStorage.setItem(this.anahtar(kisi), JSON.stringify({...this.oku(kisi), ...secim}));
     this.uygula();
   },
   uygula() {
@@ -242,7 +247,7 @@ async function sunucu(ad, ...arg) {
     const r = await fetch(ADRES, {
       method: 'POST',
       body: JSON.stringify({sifre, ad, arg}),
-      keepalive: ad === 'mobilAyarKaydet' // Uygulama kapatılırken kayıt yarım kalmasın
+      keepalive: ad.endsWith('Kaydet') // Uygulama kapatılırken kayıt yarım kalmasın
     });
     yanit = await r.json();
   } catch (e) {
@@ -651,7 +656,7 @@ function listele() {
 let zamanlayici = 0, kaydediliyor = false, bekleyen = false;
 const yanitsiz = new Set(); // Yanıtı gelmeyen kayıtların içeriği
 /** Sunucu adların başındaki boşluğu ve = + - @ işaretlerini sildiği için karşılaştırmada da silinir. */
-const icerik = a => JSON.stringify({...a, surum: '', portfoy: a.portfoy.filter(p => p.urun || p.tutar)}).replace(/"[=+\-@\s]+/g, '"');
+const icerik = a => JSON.stringify({...a, surum: '', gorunum: '', portfoy: a.portfoy.filter(p => p.urun || p.tutar)}).replace(/"[=+\-@\s]+/g, '"');
 const girissiz = () => document.body.classList.contains('girissiz');
 
 function degisti() {
@@ -703,7 +708,7 @@ async function kaydet() {
   }
   if (bekleyen) kaydet();
 }
-window.addEventListener('online', () => kaydet());
+window.addEventListener('online', () => { kaydet(); gorunumGonder(); });
 
 /* ---------- Görünüm ---------- */
 
@@ -716,12 +721,15 @@ function gorunumCiz() {
   // Telefonun üst çubuğu da paletin rengini alır.
   document.querySelector('meta[name=theme-color]').content = getComputedStyle(document.documentElement).getPropertyValue('--ust');
   const secili = gorunum.oku();
+  cizilenGorunum = gorunumMetni(secili);
   const dugmeler = (alan, adlar, icerik) => $(alan).replaceChildren(...Object.keys(adlar).map(deger => {
     const b = oge('button', '', ...icerik(deger));
     b.type = 'button';
     b.setAttribute('aria-pressed', secili[alan] === deger);
     b.addEventListener('click', () => {
       gorunum.yaz({[alan]: deger});
+      clearTimeout(gorunumZamani);
+      gorunumZamani = setTimeout(gorunumGonder, 900);
       gorunumCiz();
       listele();
       $(alan).querySelector('[aria-pressed=true]').focus();
@@ -735,6 +743,42 @@ function gorunumCiz() {
     renk.dataset.palet = p;
     return [renk, PALETLER[p]];
   });
+}
+
+let gorunumZamani = 0, gorunumGidiyor = false, cizilenGorunum = '';
+const gorunumMetni = ({tema, palet, donem}) => [tema, palet, donem].join(', ');
+
+/** Yazılmamış seçimi tabloya yazar. Yazılamazsa seçim bu telefonda geçerli kalır, sonraki açılışta yeniden gönderilir. */
+async function gorunumGonder() {
+  clearTimeout(gorunumZamani);
+  if (gorunumGidiyor || !ayar || girissiz()) return;
+  gorunumGidiyor = true;
+  try {
+    while (gorunum.kisi && gorunum.kayit() && gorunumMetni(gorunum.oku()) !== gorunum.oku().tablo) {
+      const ad = gorunum.kisi, metin = gorunumMetni(gorunum.oku());
+      await sunucu('mobilGorunumKaydet', ad, metin);
+      gorunum.yaz({tablo: metin}, ad);
+    }
+  } catch (e) { /* Seçim yazılmamış olarak kalır. */ }
+  gorunumGidiyor = false;
+}
+
+/**
+ * Tablodan gelen seçimi alır. Tabloda kayıt yoksa ya da tablo son bilinen hâlindeyken burada seçim yapıldıysa buradaki
+ * gönderilir. Tablo o arada değiştiyse oradaki geçerlidir: ya başka cihazda seçilmiştir ya da buradaki yazılmış,
+ * uygulama kapandığı için yalnız yanıtı görülmemiştir.
+ */
+function gorunumAl(yeni) {
+  if (!yeni.kisi) return;
+  const kodlar = yeni.gorunum.toLowerCase().split(/[^a-z]+/);
+  const secim = {};
+  for (const [alan, adlar] of Object.entries({tema: TEMALAR, palet: PALETLER, donem: DONEMLER})) {
+    const kod = Object.keys(adlar).find(k => kodlar.includes(k));
+    if (kod) secim[alan] = kod;
+  }
+  const bos = !Object.keys(secim).length;
+  if (bos || yeni.gorunum === gorunum.oku().tablo) gorunumGonder();
+  else gorunum.yaz({...secim, tablo: yeni.gorunum});
 }
 gorunum.sistem.addEventListener('change', () => gorunum.uygula());
 
@@ -1025,6 +1069,8 @@ async function basla() {
 
 function ayarGoster(yeni) {
   ayar = yeni;
+  if (yeni.kisi) gorunum.kisi = yeni.kisi;
+  gorunumAl(yeni);
   kisileriCiz();
   gorunumCiz();
   $('tutar').value = binlik(ayar.anapara);
@@ -1040,10 +1086,17 @@ function ayarGoster(yeni) {
 /** Arka planda kalan sayfaya dönülünce ayarları tazeler. */
 async function tazele() {
   if (!ayar || bekleyen || kaydediliyor || girissiz()) return;
-  const eski = ayar.surum;
+  const eski = ayar.surum, eskiGorunum = gorunum.kayit();
   try {
     const yeni = await sunucu('mobilAyarOku', ayar.kisi);
-    if (!bekleyen && !kaydediliyor && ayar.surum === eski && yeni.surum !== eski) ayarGoster(yeni);
+    if (bekleyen || kaydediliyor || ayar.surum !== eski) return;
+    // Yanıt beklenirken yapılan seçim, tablodan gelen eskisiyle değişmesin.
+    if (gorunum.kayit() !== eskiGorunum) yeni.gorunum = gorunum.oku().tablo || '';
+    if (yeni.surum !== eski) return ayarGoster(yeni);
+    gorunumAl(yeni);
+    if (gorunumMetni(gorunum.oku()) === cizilenGorunum) return;
+    gorunumCiz();
+    listele();
   } catch (e) { /* Kayıt sırasında sürüm yine karşılaştırılır. */ }
 }
 
@@ -1069,7 +1122,7 @@ $('vadeEkle').addEventListener('click', () => {
 });
 const acilis = Date.now();
 document.addEventListener('visibilitychange', () => {
-  if (document.hidden) return kaydet();
+  if (document.hidden) { gorunumGonder(); return kaydet(); }
   // Uygulama telefonda günlerce açık kalabilir; yeni sürüm ancak sayfa yeniden yüklenince gelir.
   if (Date.now() - acilis > 12 * 3600e3 && !bekleyen && !kaydediliyor) return location.reload();
   tazele();

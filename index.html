@@ -10,11 +10,11 @@
 <link rel="icon" href="simge-192.png">
 <link rel="apple-touch-icon" href="simge-192.png">
 <script>
-/** Kişinin renk ve tema seçimi bu telefonda saklanır. Sayfa çizilmeden uygulanır ki renk sonradan değişmesin. */
+/** Kişinin renk, tema ve fon dönemi seçimi bu telefonda saklanır. Sayfa çizilmeden uygulanır ki renk sonradan değişmesin. */
 const gorunum = {
   sistem: matchMedia('(prefers-color-scheme: light)'),
   anahtar: () => 'gunluk-getiri-gorunum-' + (localStorage.getItem('gunluk-getiri-kisi') || ''),
-  oku() { return {tema: 'koyu', palet: 'mavi', ...JSON.parse(localStorage.getItem(this.anahtar()))}; },
+  oku() { return {tema: 'koyu', palet: 'mavi', donem: 'hafta', ...JSON.parse(localStorage.getItem(this.anahtar()))}; },
   yaz(secim) {
     localStorage.setItem(this.anahtar(), JSON.stringify({...this.oku(), ...secim}));
     this.uygula();
@@ -99,6 +99,12 @@ header button{background:rgb(255 255 255/.14);color:inherit}
 .dagilim .bilgi{display:flex;justify-content:space-between;gap:12px;margin-top:4px;font-size:14px}
 .dagilim .bilgi span{overflow-wrap:anywhere}
 .dagilim .bilgi span:last-child{flex:none}
+.vade{background:var(--alan);color:var(--yazi)}
+.vade .toplam{border-color:var(--cizgi)}
+.vade .bilgi+.toplam{margin-top:14px}
+.vade .toplam span{font-weight:700;overflow-wrap:anywhere}
+.vade .toplam b{font-size:20px}
+.vade :is(.bilgi,p){color:var(--soluk)}
 ol{list-style:none;margin:16px 0 0;padding:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 ol li{padding:12px;border-radius:14px;background:var(--alan);overflow-wrap:anywhere}
 ol li.ilk{grid-column:1/-1;padding:16px}
@@ -122,9 +128,14 @@ fieldset .genis label{flex:1}
 main label{display:block;font-size:14px;color:var(--soluk)}
 main :is(input,select){display:block;width:100%;min-height:46px;margin-top:4px;border:1px solid var(--cizgi);border-radius:10px;background:var(--alan);color:var(--yazi);padding:0 12px}
 .sil{color:var(--hata)}
+.donem{margin:16px 0 6px}
 .tema{display:flex;gap:4px;padding:4px;border-radius:14px;background:var(--cizgi)}
 .tema button{flex:1;background:none;color:var(--yazi)}
 .tema [aria-pressed=true]{background:var(--one);color:var(--one-yazi)}
+.anlik{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.anlik button{color:var(--yazi)}
+.anlik [aria-pressed=true]{background:var(--one);color:var(--one-yazi)}
+.anlik [aria-pressed=true]::before{content:"✓ ";content:"✓ "/""}
 .palet{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:12px}
 .palet button{display:grid;justify-items:center;gap:6px;padding:12px 4px;border:2px solid transparent;color:var(--yazi);font-size:14px}
 .palet [aria-pressed=true]{border-color:var(--vurgu)}
@@ -171,7 +182,12 @@ body:not(.girissiz) #giris{display:none}
 <main>
   <p class="uyari" id="ayarUyari" role="alert" hidden><span></span><button type="button">Tekrar dene</button></p>
   <p class="uyari" id="fonUyari" role="alert" hidden><span></span><button type="button">Tekrar dene</button></p>
+  <div id="donemBolum" hidden>
+    <p class="not donem" id="donemBaslik">Fonlarda esas alınan ortalama</p>
+    <div class="tema" id="donem" role="group" aria-labelledby="donemBaslik"></div>
+  </div>
   <section class="dagilim" id="dagilim" hidden></section>
+  <section class="dagilim vade" id="vade" hidden></section>
   <ol id="liste"></ol>
   <p class="bos" id="fonBekle" hidden>Fon fiyatları TEFAS'tan alınıyor…</p>
   <p class="not"><span id="fiyatsiz"></span>Tutarlar stopaj sonrası net.</p>
@@ -183,6 +199,14 @@ body:not(.girissiz) #giris{display:none}
     <h2>Banka oranları</h2>
     <div id="bankalar"></div>
     <button id="ekle" type="button">Banka ekle</button>
+    <h2>Vadeli mevduat</h2>
+    <div id="vadeler"></div>
+    <button id="vadeEkle" type="button">Vadeli ekle</button>
+    <div id="anlikBolum" hidden>
+      <h2 id="anlikBaslik">Anlık al-sat fonları</h2>
+      <div class="anlik" id="anlik" role="group" aria-labelledby="anlikBaslik"></div>
+      <p class="not">Hafta içi aynı gün alıp satabildiklerini işaretle. Seçim herkes için ortaktır.</p>
+    </div>
     <h2>Görünüm</h2>
     <div class="tema" id="tema" role="group" aria-label="Tema"></div>
     <div class="palet" id="palet" role="group" aria-label="Renk"></div>
@@ -199,7 +223,8 @@ const binlik = n => n ? n.toLocaleString('tr-TR', {maximumFractionDigits: 0}) : 
 const oranYaz = n => n ? (n * 100).toLocaleString('tr-TR', {maximumFractionDigits: 4, useGrouping: false}) : '';
 
 let ayar = null;
-let fonlar = null;
+let gelenFonlar = null; // Sunucudan geldiği gibi
+let fonlar = null; // Getirisi seçilen döneme göre
 let limitYazicilar = []; // Tutar değişince banka alanlarındaki alt limiti günceller
 
 const ADRES = 'https://script.google.com/macros/s/AKfycbxSLYwlXDHhtaFji2jR5x5DnCQ7QaOsKtbt5z3lHCGmu7dX9UYtmyLIk8_YfGfSNXsKzQ/exec';
@@ -247,6 +272,15 @@ function kosul(ayar, b) {
   return {altLimit: dilim.altLimit, oran: Math.max(0, b.oran - dilim.oranDusus), dilim};
 }
 
+/** Fona üç dönemin günlük ortalama getirisini ekler; gunluk, seçilen döneminki olur. */
+function donemle(f, donem) {
+  if (f.hata) return f;
+  // Fonun getirisi her gün birleşir; düz bölme uzun dönemi olduğundan yüksek gösterir.
+  const gunluk = (getiri, gun) => (1 + getiri) ** (1 / gun) - 1;
+  const ortalama = {gun: gunluk(f.gunluk * f.gunSayisi, f.gunSayisi), hafta: gunluk(f.hafta, f.haftaGun), ay: gunluk(f.ay, f.ayGun)};
+  return {...f, ortalama, gunluk: ortalama[donem]};
+}
+
 function hesapla(ayar, fonlar) {
   const net = 1 - ayar.stopaj;
   const bankalar = ayar.bankalar.map(b => {
@@ -262,14 +296,17 @@ function hesapla(ayar, fonlar) {
         : [['Tabela', yuzde(k.oran)], ['Reel', yuzde(ayar.anapara ? faizli * k.oran / ayar.anapara : 0)]]
     };
   });
+  const donem = (gun, ortalama) => [gun > 1 ? `${gun} gün ort.` : 'Son gün', para(ayar.anapara * ortalama * net)];
   const fon = (fonlar || []).filter(f => !f.hata).map(f => ({
     ad: f.kod,
     gunluk: ayar.anapara * f.gunluk * net,
-    ay: ayar.anapara * f.ay * net,
-    ayGun: f.ayGun,
-    bilgi: [['Yıllık', yuzde(f.gunluk * 365)]],
-    tarih: f.tarih,
-    gunSayisi: f.gunSayisi
+    bilgi: [
+      ['Yıllık', yuzde(f.gunluk * 365)],
+      donem(f.gunSayisi, f.ortalama.gun),
+      donem(f.haftaGun, f.ortalama.hafta),
+      donem(f.ayGun, f.ortalama.ay)
+    ],
+    tarih: f.tarih
   }));
   // Getirisi hesaplanamayan banka sona kalır.
   return [...bankalar, ...fon].sort((a, b) => (b.gunluk ?? -1e15) - (a.gunluk ?? -1e15));
@@ -326,6 +363,43 @@ function dagit(ayar, fonlar) {
   return enIyi;
 }
 
+/** Vadelinin dağılımdaki adı; banka adıyla karışmasın diye boş. */
+const VADELI = '';
+
+/**
+ * Vadeli teklifi, aynı sürede en iyi gecelik dağılımla karşılaştırır. Paranın tamamı ya da bir kısmı vadeliye gidebilir.
+ * Gecelikte getiri birleşir: fonunki fiyatın içinde kalır, bankanın günlük faizi en iyi fona eklenir.
+ * @return {object|null} {gecelik, tamami, enIyi, paylar, basabas}; ilk üçü vade sonundaki net kazanç, paylar enIyi dağılımı,
+ *     basabas vadelinin geceliği yakaladığı en düşük oran
+ */
+function vadeHesapla(ayar, fonlar, v) {
+  const saglam = fonlar.filter(f => !f.hata);
+  if (!ayar.anapara || !saglam.length || !v.gun || !v.oran) return null;
+  const net = 1 - ayar.stopaj;
+  const fon = Math.max(...saglam.map(f => f.gunluk));
+  // Günde 1 ₺ faiz alıp fona ekleyenin vade sonundaki parası. Vade sonu getirileri buna bölününce dagit günlükmüş gibi kullanır.
+  // Fondaki kazancın stopajı çıkışta düşülür.
+  const birikim = fon ? v.gun * (1 - net) + net * ((1 + fon) ** v.gun - 1) / fon : v.gun;
+  const gecelik = dagit(ayar, saglam.map(f => ({...f, gunluk: ((1 + f.gunluk) ** v.gun - 1) / birikim})));
+  const vadeli = oran => dagit(ayar, [{kod: VADELI, gunluk: oran * v.gun / 365 / birikim}]);
+  const vadeliPay = d => d.paylar.find(p => p.ad === VADELI);
+
+  // Tamamı bağlanınca yakalanan orandan başlanır; o oranda daha iyi bir kısmi dağılım kaldıkça onun yakaladığı orana inilir.
+  const birim = v.gun / 365 / birikim * net;
+  let basabas = gecelik.gunluk / ayar.anapara / birim;
+  for (let d; vadeliPay(d = vadeli(basabas)) && d.gunluk - gecelik.gunluk > 0.01;) {
+    basabas -= (d.gunluk - gecelik.gunluk) / vadeliPay(d).tutar / birim;
+  }
+  const enIyi = vadeli(v.oran);
+  return {
+    gecelik: gecelik.gunluk * birikim,
+    tamami: ayar.anapara * birim * v.oran * birikim,
+    enIyi: enIyi.gunluk * birikim,
+    paylar: enIyi.paylar,
+    basabas
+  };
+}
+
 /** Bir üründe duran tutarın günlük neti; ürün bulunamazsa ya da getirisi bilinmiyorsa null. */
 function urunGunluk(ayar, fonlar, urun, tutar) {
   if (!tutar) return 0;
@@ -341,8 +415,9 @@ function urunGunluk(ayar, fonlar, urun, tutar) {
 
 /**
  * Portföyü önerilen dağılımla karşılaştırır.
- * @return {object} {satirlar: [{ad, simdi, oneri}], bilinmeyen: [ad], gunluk, fark, kayip, cikisGun};
- *     kayip, yer değiştiren para 1 gün getirisiz kalırsa kaybedilen tutar; cikisGun, bu kaybın kaç günde kapanacağı (kayıp yoksa 0)
+ * Bankalar ve anlık fonlar arasında para aynı gün geçer. Bir ucunda TEFAS'tan alınan fon olan geçişte 1 gün getirisiz kalır.
+ * @return {object} {satirlar: [{ad, simdi, oneri}], bilinmeyen: [ad], gunluk, fark, ayniGun, kayip, cikisGun};
+ *     ayniGun, bütün geçişler aynı gün biter; kayip, geçişte kaybedilen 1 günlük getiri; cikisGun, bu kaybın kaç günde kapanacağı (kayıp yoksa 0)
  */
 function karsilastir(ayar, fonlar, oneri) {
   // Aynı ürünün tutarları toplanır; banka listede iki kez varsa iki ayrı hesap sayılır.
@@ -364,8 +439,23 @@ function karsilastir(ayar, fonlar, oneri) {
   const toplam = tutar => satirlar.reduce((t, s) => t + urunGunluk(ayar, fonlar, s.ad, tutar(s)), 0);
   const gunluk = toplam(s => s.simdi);
   const fark = oneri.gunluk - gunluk;
-  const kayip = gunluk - toplam(s => Math.min(s.simdi, s.oneri));
-  return {satirlar, bilinmeyen, gunluk, fark, kayip, cikisGun: fark >= 0.005 && kayip > 0 ? Math.ceil(kayip / fark) : 0};
+  const yavas = s => fonlar.some(f => f.kod === s.ad) && !ayar.anlik.includes(s.ad) && !ayar.bankalar.some(b => b.ad === s.ad);
+  const cikanlar = satirlar.filter(s => s.simdi > s.oneri).map(s => ({
+    yavas: yavas(s),
+    tutar: s.simdi - s.oneri,
+    gunluk: urunGunluk(ayar, fonlar, s.ad, s.simdi) - urunGunluk(ayar, fonlar, s.ad, s.oneri)
+  }));
+  // Yavaş fona giden para önce yavaş fondan, yetmezse getirisi en düşük olandan karşılanır; kayıp en azda kalır.
+  let yavasaGiden = satirlar.filter(yavas).reduce((t, s) => t + Math.max(0, s.oneri - s.simdi), 0);
+  const kayip = cikanlar
+    .sort((a, b) => b.yavas - a.yavas || a.gunluk / a.tutar - b.gunluk / b.tutar)
+    .reduce((t, c) => {
+      const bekleyen = c.yavas ? c.tutar : Math.min(c.tutar, yavasaGiden);
+      yavasaGiden = Math.max(0, yavasaGiden - bekleyen);
+      return t + c.gunluk * bekleyen / c.tutar;
+    }, 0);
+  const ayniGun = !satirlar.some(s => yavas(s) && s.simdi !== s.oneri);
+  return {satirlar, bilinmeyen, gunluk, fark, ayniGun, kayip, cikisGun: fark >= 0.005 && kayip >= 0.005 ? Math.ceil(kayip / fark) : 0};
 }
 
 /** Getirisi en yüksek 3 fonu seçer; GTL aralarında değilse onu da ekler. */
@@ -417,7 +507,12 @@ function karsilastirmaGoster(oneri) {
     if (k.cikisGun) {
       notlar.push(bilgiSatiri(['Geçişte 1 gün kaybın', para(k.kayip, 0)]));
       notlar.push(bilgiSatiri(['Kaybı kapatma süresi', `${binlik(k.cikisGun)} gün`]));
+    } else if (k.ayniGun) {
+      notlar.push(bilgiSatiri(['Geçişte gün kaybın', 'yok']));
     }
+    const haftaSonu = [0, 6].includes(new Date().getDay());
+    const bekleyenler = k.satirlar.filter(s => haftaSonu && s.simdi !== s.oneri && ayar.anlik.includes(s.ad)).map(s => s.ad);
+    if (bekleyenler.length) notlar.push(bilgiSatiri([`${bekleyenler.join(', ')} alım satımı`, 'pazartesi']));
   } else if (k.fark > -0.005) {
     notlar.push(oge('p', '', 'Portföyün zaten en yüksek getirili dağılımda.'));
   } else {
@@ -457,7 +552,29 @@ function dagilimGoster(enIyiTek) {
     ...notlar.map(bilgiSatiri));
 }
 
+/** Vadeli teklifleri gecelikle karşılaştıran kutu. */
+function vadeGoster() {
+  const teklifler = ayar.vadeler.map(v => ({v, s: vadeHesapla(ayar, fonlar || [], v)})).filter(t => t.s);
+  $('vade').hidden = !teklifler.length;
+  $('vade').replaceChildren(oge('h2', '', 'Vadeli mi, gecelik mi?'), ...teklifler.flatMap(({v, s}) => {
+    const vadeliIyi = s.enIyi - s.gecelik >= 0.5;
+    const fark = vadeliIyi ? s.enIyi - s.gecelik : s.gecelik - s.tamami;
+    const kismi = vadeliIyi && s.paylar.length > 1;
+    return [
+      oge('div', 'toplam', oge('span', '', `${v.banka || 'Vadeli'}, ${v.gun} gün, ${yuzde(v.oran)}`),
+        oge('b', '', fark < 0.5 ? 'Fark yok' : `${vadeliIyi ? 'Vadeli' : 'Gecelik'} +${para(fark, 0)}`)),
+      ...[
+        ...(kismi ? [...s.paylar.map(p => [p.ad === VADELI ? `${v.banka || 'Banka'} vadeli` : p.ad, para(p.tutar, 0)]), ['Bu dağılımın kazancı', para(s.enIyi, 0)]] : []),
+        ['Tamamı vadeli olsa', para(s.tamami, 0)],
+        ['En iyi gecelik', para(s.gecelik, 0)],
+        ['Başabaş vadeli oranı', yuzde(s.basabas)]
+      ].map(bilgiSatiri)
+    ];
+  }), oge('p', '', 'Vade sonundaki net kazanç. Vadelide oran sabittir, para bağlı kalır. Gecelik, bugünkü getirinin süreceğini varsayar.'));
+}
+
 function listele() {
+  fonlar = gelenFonlar && gelenFonlar.map(f => donemle(f, gorunum.oku().donem));
   const tumFonlar = fonlar || [];
   const sirali = hesapla(ayar, secilenFonlar(tumFonlar));
   const sonTarih = tumFonlar.reduce((t, f) => f.tarih > t ? f.tarih : t, '');
@@ -467,14 +584,14 @@ function listele() {
       ? [oge('div', 'ust', oge('span', '', s.ad), oge('span', 'fark', para(s.gunluk - sirali[0].gunluk))), oge('b', 'net', para(s.gunluk))]
       : [oge('div', 'ust', oge('span', '', s.ad), oge('b', '', para(s.gunluk))), satir('', 'günlük net')];
     const alt = [...s.bilgi, ['30 günde', para(s.gunluk * 30, 0)]];
-    if (s.ay !== undefined) alt.push([`Son ${s.ayGun} gün`, para(s.ay, 0)]);
     if (s.tarih < sonTarih) alt.push(['Fiyat eski', gunAy(s.tarih)]);
-    if (s.gunSayisi > 1) alt.push([`${s.gunSayisi} günün ortalaması`, '']);
     return oge('li', i ? '' : 'ilk', ...ust, ...alt.map(a => satir(...a)));
   });
   limitYazicilar.forEach(yaz => yaz());
   portfoyYaz();
+  anlikYaz();
   dagilimGoster(sirali[0]);
+  vadeGoster();
   const hatali = tumFonlar.filter(f => f.hata);
   const hataliGtl = hatali.filter(f => f.kod === 'GTL').map(f =>
     oge('li', '', oge('div', 'ust', f.kod), oge('b', 'net', '–'), satir(f.hata, '')));
@@ -487,7 +604,8 @@ function listele() {
 
 let zamanlayici = 0, kaydediliyor = false, bekleyen = false;
 const yanitsiz = new Set(); // Yanıtı gelmeyen kayıtların içeriği
-const icerik = a => JSON.stringify([a.kisi, a.anapara, a.bankalar, a.portfoy.filter(p => p.urun || p.tutar)]);
+/** Sunucu adların başındaki boşluğu ve = + - @ işaretlerini sildiği için karşılaştırmada da silinir. */
+const icerik = a => JSON.stringify({...a, surum: '', portfoy: a.portfoy.filter(p => p.urun || p.tutar)}).replace(/"[=+\-@\s]+/g, '"');
 const girissiz = () => document.body.classList.contains('girissiz');
 
 function degisti() {
@@ -544,6 +662,7 @@ window.addEventListener('online', () => kaydet());
 /* ---------- Görünüm ---------- */
 
 const TEMALAR = {sistem: 'Sistem', acik: 'Açık', koyu: 'Koyu'};
+const DONEMLER = {gun: 'Günlük', hafta: 'Haftalık', ay: 'Aylık'};
 const PALETLER = {mavi: 'Gece mavisi', petrol: 'Petrol', orman: 'Orman', mor: 'Mor', bordo: 'Bordo', grafit: 'Grafit'};
 
 function gorunumCiz() {
@@ -558,10 +677,12 @@ function gorunumCiz() {
     b.addEventListener('click', () => {
       gorunum.yaz({[alan]: deger});
       gorunumCiz();
+      listele();
       $(alan).querySelector('[aria-pressed=true]').focus();
     });
     return b;
   }));
+  dugmeler('donem', DONEMLER, d => [DONEMLER[d]]);
   dugmeler('tema', TEMALAR, t => [TEMALAR[t]]);
   dugmeler('palet', PALETLER, p => {
     const renk = oge('i');
@@ -706,6 +827,24 @@ function portfoyYaz() {
   });
 }
 
+/** Fon düğmelerini günceller; fon listesi değişmedikçe yeniden çizmez ki odak kaybolmasın. */
+function anlikYaz() {
+  const kodlar = (fonlar || []).map(f => f.kod);
+  $('anlikBolum').hidden = !kodlar.length;
+  if ($('anlik').textContent !== kodlar.join('')) {
+    $('anlik').replaceChildren(...kodlar.map(kod => {
+      const b = oge('button', '', kod);
+      b.type = 'button';
+      b.addEventListener('click', () => {
+        ayar.anlik = ayar.anlik.includes(kod) ? ayar.anlik.filter(k => k !== kod) : [...ayar.anlik, kod];
+        degisti();
+      });
+      return b;
+    }));
+  }
+  [...$('anlik').children].forEach(b => b.setAttribute('aria-pressed', ayar.anlik.includes(b.textContent)));
+}
+
 function bankalariCiz() {
   limitYazicilar = [];
   $('bankalar').replaceChildren(...ayar.bankalar.map(b => {
@@ -759,13 +898,35 @@ function bankalariCiz() {
   }));
 }
 
+function vadelerCiz() {
+  $('vadeler').replaceChildren(...ayar.vadeler.map(v => {
+    const [bankaL, banka] = alan('Banka', 'text', v.banka);
+    const [gunL, gun] = alan('Vade (gün)', 'numeric', v.gun || '');
+    const [oranL, oran] = alan('Yıllık faiz (%)', 'decimal', oranYaz(v.oran));
+    banka.maxLength = 40;
+    gun.maxLength = 4;
+    banka.addEventListener('input', () => { v.banka = banka.value; degisti(); });
+    gun.addEventListener('input', () => {
+      gun.value = gun.value.replace(/\D/g, '');
+      v.gun = Number(gun.value);
+      degisti();
+    });
+    oranAlani(oran, n => v.oran = n);
+    return oge('fieldset', '', oge('div', 'genis', bankaL, silDugmesi(() => {
+      ayar.vadeler = ayar.vadeler.filter(x => x !== v);
+      vadelerCiz();
+      degisti();
+    })), gunL, oranL);
+  }));
+}
+
 /* ---------- Açılış ---------- */
 
 async function fonlariAl(yenile) {
   $('yenile').disabled = true;
   $('fonBekle').hidden = false;
   try {
-    fonlar = await sunucu('mobilFonOku', yenile);
+    gelenFonlar = await sunucu('mobilFonOku', yenile);
     listele();
     uyar('fonUyari', '');
     if (!bekleyen && !kaydediliyor) $('durum').textContent = yenile ? 'Oranlar yenilendi' : '';
@@ -823,8 +984,10 @@ function ayarGoster(yeni) {
   $('tutar').value = binlik(ayar.anapara);
   $('tutar').disabled = false;
   $('ayarlar').hidden = false;
+  $('donemBolum').hidden = false;
   portfoyCiz();
   bankalariCiz();
+  vadelerCiz();
   listele();
 }
 
@@ -851,6 +1014,12 @@ $('ekle').addEventListener('click', () => {
   bankalariCiz();
   degisti();
   $('bankalar').lastElementChild.querySelector('input').focus();
+});
+$('vadeEkle').addEventListener('click', () => {
+  ayar.vadeler.push({banka: '', oran: 0, gun: 32});
+  vadelerCiz();
+  degisti();
+  $('vadeler').lastElementChild.querySelector('input').focus();
 });
 const acilis = Date.now();
 document.addEventListener('visibilitychange', () => {

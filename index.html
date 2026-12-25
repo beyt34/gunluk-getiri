@@ -39,12 +39,14 @@ gorunum.uygula();
 :root{
   color-scheme:dark;
   --zemin:hsl(var(--h) var(--d) 9.5%); --alan:hsl(var(--h) var(--d) 15.5%); --cizgi:hsl(var(--h) var(--d) 21%);
+  --ara:hsl(var(--h) var(--d) 25%); --ara-cizgi:hsl(var(--h) var(--d) 42%);
   --yazi:hsl(var(--h) var(--d) 96%); --soluk:hsl(var(--h) calc(var(--d)*.75) 70%);
   --vurgu:var(--vk); --hata:#ff9a8f; --ust-yazi:#fff; --one-yazi:#fff;
 }
 :root[data-tema=acik]{
   color-scheme:light;
   --zemin:hsl(var(--h) var(--d) 95%); --alan:#fff; --cizgi:hsl(var(--h) var(--d) 84%);
+  --ara:hsl(var(--h) var(--d) 82%); --ara-cizgi:hsl(var(--h) var(--d) 62%);
   --yazi:hsl(var(--h) var(--d) 13%); --soluk:hsl(var(--h) calc(var(--d)*.6) 37%);
   --vurgu:var(--va); --hata:#b3261e;
 }
@@ -98,13 +100,12 @@ header button{background:rgb(255 255 255/.14);color:inherit}
 .dagilim .toplam b{font-size:24px;line-height:1.2}
 .dagilim .bilgi{display:flex;justify-content:space-between;gap:12px;margin-top:4px;font-size:14px}
 .dagilim .bilgi span{overflow-wrap:anywhere}
-.dagilim .bilgi span:last-child{flex:none}
-.vade{background:var(--alan);color:var(--yazi)}
-.vade .toplam{border-color:var(--cizgi)}
+.dagilim .bilgi span:last-child{flex:none;max-width:65%;text-align:right}
+.vade{background:var(--ara);color:var(--yazi)}
+.vade .toplam{border-color:var(--ara-cizgi)}
 .vade .bilgi+.toplam{margin-top:14px}
 .vade .toplam span{font-weight:700;overflow-wrap:anywhere}
 .vade .toplam b{font-size:20px}
-.vade :is(.bilgi,p){color:var(--soluk)}
 ol{list-style:none;margin:16px 0 0;padding:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 ol li{padding:12px;border-radius:14px;background:var(--alan);overflow-wrap:anywhere}
 ol li.ilk{grid-column:1/-1;padding:16px}
@@ -255,9 +256,14 @@ async function sunucu(ad, ...arg) {
 
 /* ---------- Hesap ---------- */
 
+const anahtarlar = new Map(); // Harf çevirme yavaş, hesap ise adları binlerce kez karşılaştırıyor.
+
 /** Bankanın "mobil-limit" sekmesindeki dilimleri; "Hadi", "HADI" ve "HADİ" aynı sayılır. */
 function dilimler(ayar, ad) {
-  const anahtar = a => a.trim().toLocaleUpperCase('tr-TR').replace(/İ/g, 'I');
+  const anahtar = a => {
+    if (!anahtarlar.has(a)) anahtarlar.set(a, a.trim().toLocaleUpperCase('tr-TR').replace(/İ/g, 'I'));
+    return anahtarlar.get(a);
+  };
   return ayar.limitler.filter(d => anahtar(d.banka) === anahtar(ad));
 }
 
@@ -319,9 +325,10 @@ const SINIR_PAYI = 0.01;
  * Tutarı bankalar ve günlük getirisi en yüksek fon arasında, toplam günlük net en yüksek olacak şekilde böler.
  * Getiri dilim içinde doğrusal arttığı için en iyi dağılımda en çok bir ürün ara değer alır, öbür bankalar
  * ya boştur ya da bir dilimin üst sınırındadır. Bütün bu birleşimler denenir.
+ * @param {function} kayip dağılımın günlük netinden düşülecek tutarı verir; dağılım bu düşüldükten sonrasına göre seçilir
  * @return {object|null} {gunluk, paylar: [{ad, tutar, gunluk, sinir, gun}]}; gun, işleyen faizin tutarı sınıra ulaştırdığı süre
  */
-function dagit(ayar, fonlar) {
+function dagit(ayar, fonlar, kayip = () => 0) {
   const net = 1 - ayar.stopaj;
   const fon = fonlar.filter(f => !f.hata).reduce((e, f) => !e || f.gunluk > e.gunluk ? f : e, null);
   if (!ayar.anapara || !fon) return null;
@@ -340,9 +347,10 @@ function dagit(ayar, fonlar) {
   let enIyi = null;
   const dene = paylar => {
     const gunluk = paylar.reduce((t, p) => t + p.gunluk, 0);
-    const fark = enIyi ? gunluk - enIyi.gunluk : 1;
+    const deger = gunluk - kayip(paylar);
+    const fark = enIyi ? deger - enIyi.deger : 1;
     // Kuruş farkı yoksa az parçalı dağılım seçilir.
-    if (fark > 0.005 || (fark > -0.005 && paylar.length < enIyi.paylar.length)) enIyi = {gunluk, paylar};
+    if (fark > 0.005 || (fark > -0.005 && paylar.length < enIyi.paylar.length)) enIyi = {gunluk, deger, paylar};
   };
   // kalanAlan: artan tutarı alan bankanın sırası; -1 ise fon alır
   const tara = (sira, kalan, paylar, kalanAlan) => {
@@ -369,7 +377,10 @@ const VADELI = '';
 /**
  * Vadeli teklifi, aynı sürede en iyi gecelik dağılımla karşılaştırır. Paranın tamamı ya da bir kısmı vadeliye gidebilir.
  * Gecelikte getiri birleşir: fonunki fiyatın içinde kalır, bankanın günlük faizi en iyi fona eklenir.
- * @return {object|null} {gecelik, tamami, enIyi, paylar, basabas}; ilk üçü vade sonundaki net kazanç, paylar enIyi dağılımı,
+ * Portföy girilmişse iki taraftan da geçişte kaybedilen 1 günlük getiri düşülür. Kayıp yüzünden öneri geride kalabileceği için
+ * gecelikte kaybı az dağılımlar ve portföyün şimdiki hâli de denenir.
+ * @return {object|null} {gecelik, gecelikKayip, gecelikDagilim, tamami, enIyi, vadeliKayip, paylar, basabas}; gecelik, tamami ve enIyi
+ *     vade sonundaki net kazanç, gecelikDagilim günlük öneriden farklıysa ne olduğu, paylar enIyi dağılımı,
  *     basabas vadelinin geceliği yakaladığı en düşük oran
  */
 function vadeHesapla(ayar, fonlar, v) {
@@ -380,31 +391,57 @@ function vadeHesapla(ayar, fonlar, v) {
   // Günde 1 ₺ faiz alıp fona ekleyenin vade sonundaki parası. Vade sonu getirileri buna bölününce dagit günlükmüş gibi kullanır.
   // Fondaki kazancın stopajı çıkışta düşülür.
   const birikim = fon ? v.gun * (1 - net) + net * ((1 + fon) ** v.gun - 1) / fon : v.gun;
-  const gecelik = dagit(ayar, saglam.map(f => ({...f, gunluk: ((1 + f.gunluk) ** v.gun - 1) / birikim})));
+  const donemlik = saglam.map(f => ({...f, gunluk: ((1 + f.gunluk) ** v.gun - 1) / birikim}));
+  const oneri = dagit(ayar, saglam);
+  const portfoyVar = ayar.portfoy.reduce((t, p) => t + p.tutar, 0) === ayar.anapara && !karsilastir(ayar, fonlar, oneri).bilinmeyen.length;
+  const kayip = paylar => portfoyVar ? karsilastir(ayar, fonlar, {paylar}).kayip : 0;
+  const enCok = liste => liste.reduce((e, f) => f.gunluk > e.gunluk ? f : e, {kod: VADELI, gunluk: 0});
+  // Artan parayı alabilecek fonlar: getirisi en yüksek olan; portföy varsa en iyi anlık fon ve elde duranlar da.
+  const adaylar = [donemlik.reduce((e, f) => f.gunluk > e.gunluk ? f : e)];
+  if (portfoyVar) {
+    adaylar.push(enCok(donemlik.filter(f => ayar.anlik.includes(f.kod))));
+    adaylar.push(...donemlik.filter(f => ayar.portfoy.some(p => p.urun === f.kod && p.tutar)));
+  }
+  const ayni = d => d.paylar.length === oneri.paylar.length && d.paylar.every((p, i) => p.ad === oneri.paylar[i].ad && p.tutar === oneri.paylar[i].tutar);
+  const secenekler = [...new Set(adaylar)].map(f => dagit(ayar, [f], paylar => kayip(paylar) / birikim)).map(d => ({
+    kazanc: d.gunluk * birikim - kayip(d.paylar),
+    kayip: kayip(d.paylar),
+    dagilim: ayni(d) ? '' : d.paylar.map(p => p.ad).filter(Boolean).join(', ')
+  }));
+  if (portfoyVar) secenekler.push({kazanc: karsilastir(ayar, donemlik, oneri).gunluk * birikim, kayip: 0, dagilim: 'şimdiki hâli'});
+  const gecelik = secenekler.reduce((e, s) => s.kazanc > e.kazanc + 0.01 ? s : e);
   const vadeli = oran => dagit(ayar, [{kod: VADELI, gunluk: oran * v.gun / 365 / birikim}]);
   const vadeliPay = d => d.paylar.find(p => p.ad === VADELI);
 
   // Tamamı bağlanınca yakalanan orandan başlanır; o oranda daha iyi bir kısmi dağılım kaldıkça onun yakaladığı orana inilir.
   const birim = v.gun / 365 / birikim * net;
-  let basabas = gecelik.gunluk / ayar.anapara / birim;
-  for (let d; vadeliPay(d = vadeli(basabas)) && d.gunluk - gecelik.gunluk > 0.01;) {
-    basabas -= (d.gunluk - gecelik.gunluk) / vadeliPay(d).tutar / birim;
-  }
   const enIyi = vadeli(v.oran);
+  const vadeliKayip = kayip(enIyi.paylar); // Vadeli dağılımında fon olmadığı için orandan bağımsızdır.
+  const hedef = (gecelik.kazanc + vadeliKayip) / birikim;
+  let basabas = hedef / ayar.anapara / birim;
+  for (let d; vadeliPay(d = vadeli(basabas)) && d.gunluk - hedef > 0.01;) {
+    basabas -= (d.gunluk - hedef) / vadeliPay(d).tutar / birim;
+  }
   return {
-    gecelik: gecelik.gunluk * birikim,
-    tamami: ayar.anapara * birim * v.oran * birikim,
-    enIyi: enIyi.gunluk * birikim,
+    gecelik: gecelik.kazanc,
+    gecelikKayip: gecelik.kayip,
+    gecelikDagilim: gecelik.dagilim,
+    tamami: ayar.anapara * birim * v.oran * birikim - vadeliKayip,
+    enIyi: enIyi.gunluk * birikim - vadeliKayip,
+    vadeliKayip,
     paylar: enIyi.paylar,
     basabas
   };
 }
 
-/** Bir üründe duran tutarın günlük neti; ürün bulunamazsa ya da getirisi bilinmiyorsa null. */
-function urunGunluk(ayar, fonlar, urun, tutar) {
+/**
+ * Bir üründe duran tutarın günlük neti; ürün bulunamazsa ya da getirisi bilinmiyorsa null.
+ * Aynı adlı banka hesaplarında sira, oranı yüksekten düşüğe kaçıncısı olduğudur.
+ */
+function urunGunluk(ayar, fonlar, urun, tutar, sira = 0) {
   if (!tutar) return 0;
   const net = 1 - ayar.stopaj;
-  const banka = urun && ayar.bankalar.find(b => b.ad === urun);
+  const banka = urun && ayar.bankalar.filter(b => b.ad === urun).sort((a, b) => b.oran - a.oran)[sira];
   if (banka) {
     const k = kosul({...ayar, anapara: tutar}, banka);
     return k.altLimit === undefined ? null : Math.max(0, tutar - k.altLimit) * k.oran / 365 * net;
@@ -429,21 +466,21 @@ function karsilastir(ayar, fonlar, oneri) {
   const satirlar = [...new Set([...ayar.portfoy.map(p => p.urun), ...oneri.paylar.map(p => p.ad)])]
     .flatMap(ad => {
       const yeni = tutarlar(ad, oneri.paylar);
-      return tutarlar(ad, ayar.portfoy).map((simdi, i) => ({ad, simdi, oneri: yeni[i]}));
+      return tutarlar(ad, ayar.portfoy).map((simdi, i) => ({ad, simdi, oneri: yeni[i], sira: i}));
     })
     .filter(s => s.simdi || s.oneri)
     .sort((a, b) => Math.max(b.simdi, b.oneri) - Math.max(a.simdi, a.oneri));
-  const bilinmeyen = satirlar.filter(s => urunGunluk(ayar, fonlar, s.ad, s.simdi) === null).map(s => s.ad);
+  const bilinmeyen = satirlar.filter(s => urunGunluk(ayar, fonlar, s.ad, s.simdi, s.sira) === null).map(s => s.ad);
   if (bilinmeyen.length) return {satirlar, bilinmeyen};
 
-  const toplam = tutar => satirlar.reduce((t, s) => t + urunGunluk(ayar, fonlar, s.ad, tutar(s)), 0);
+  const toplam = tutar => satirlar.reduce((t, s) => t + urunGunluk(ayar, fonlar, s.ad, tutar(s), s.sira), 0);
   const gunluk = toplam(s => s.simdi);
   const fark = oneri.gunluk - gunluk;
   const yavas = s => fonlar.some(f => f.kod === s.ad) && !ayar.anlik.includes(s.ad) && !ayar.bankalar.some(b => b.ad === s.ad);
   const cikanlar = satirlar.filter(s => s.simdi > s.oneri).map(s => ({
     yavas: yavas(s),
     tutar: s.simdi - s.oneri,
-    gunluk: urunGunluk(ayar, fonlar, s.ad, s.simdi) - urunGunluk(ayar, fonlar, s.ad, s.oneri)
+    gunluk: urunGunluk(ayar, fonlar, s.ad, s.simdi, s.sira) - urunGunluk(ayar, fonlar, s.ad, s.oneri, s.sira)
   }));
   // Yavaş fona giden para önce yavaş fondan, yetmezse getirisi en düşük olandan karşılanır; kayıp en azda kalır.
   let yavasaGiden = satirlar.filter(yavas).reduce((t, s) => t + Math.max(0, s.oneri - s.simdi), 0);
@@ -452,16 +489,22 @@ function karsilastir(ayar, fonlar, oneri) {
     .reduce((t, c) => {
       const bekleyen = c.yavas ? c.tutar : Math.min(c.tutar, yavasaGiden);
       yavasaGiden = Math.max(0, yavasaGiden - bekleyen);
-      return t + c.gunluk * bekleyen / c.tutar;
+      return t + Math.max(0, c.gunluk) * bekleyen / c.tutar; // Dilim sınırının altına inince banka daha çok getirebilir
     }, 0);
   const ayniGun = !satirlar.some(s => yavas(s) && s.simdi !== s.oneri);
   return {satirlar, bilinmeyen, gunluk, fark, ayniGun, kayip, cikisGun: fark >= 0.005 && kayip >= 0.005 ? Math.ceil(kayip / fark) : 0};
 }
 
-/** Getirisi en yüksek 3 fonu seçer; GTL aralarında değilse onu da ekler. */
-function secilenFonlar(fonlar) {
+/**
+ * Getirisi en yüksek 3 fonu seçer; GTL aralarında değilse onu da ekler.
+ * İlk kutu tam satır, öbürleri ikişerlidir; son satırda bir yer boş kalacaksa sıradaki fon da eklenir.
+ * @param {number} digerKutu fonların dışındaki kutu sayısı
+ */
+function secilenFonlar(fonlar, digerKutu) {
   const sirali = fonlar.filter(f => !f.hata).sort((a, b) => b.gunluk - a.gunluk);
-  return sirali.filter((f, i) => i < 3 || f.kod === 'GTL');
+  const secilen = sirali.filter((f, i) => i < 3 || f.kod === 'GTL');
+  const eksik = (secilen.length + digerKutu) % 2 ? 0 : 1;
+  return [...secilen, ...sirali.filter(f => !secilen.includes(f)).slice(0, eksik)];
 }
 
 /* ---------- Liste ---------- */
@@ -567,6 +610,9 @@ function vadeGoster() {
         ...(kismi ? [...s.paylar.map(p => [p.ad === VADELI ? `${v.banka || 'Banka'} vadeli` : p.ad, para(p.tutar, 0)]), ['Bu dağılımın kazancı', para(s.enIyi, 0)]] : []),
         ['Tamamı vadeli olsa', para(s.tamami, 0)],
         ['En iyi gecelik', para(s.gecelik, 0)],
+        ...(s.gecelikDagilim ? [['Gecelik dağılım', s.gecelikDagilim]] : []),
+        ...(s.gecelikKayip >= 0.5 ? [['Gecelikten düşülen gün kaybı', para(s.gecelikKayip, 0)]] : []),
+        ...(s.vadeliKayip >= 0.5 ? [['Vadeliden düşülen gün kaybı', para(s.vadeliKayip, 0)]] : []),
         ['Başabaş vadeli oranı', yuzde(s.basabas)]
       ].map(bilgiSatiri)
     ];
@@ -576,7 +622,10 @@ function vadeGoster() {
 function listele() {
   fonlar = gelenFonlar && gelenFonlar.map(f => donemle(f, gorunum.oku().donem));
   const tumFonlar = fonlar || [];
-  const sirali = hesapla(ayar, secilenFonlar(tumFonlar));
+  const hatali = tumFonlar.filter(f => f.hata);
+  const hataliGtl = hatali.filter(f => f.kod === 'GTL').map(f =>
+    oge('li', '', oge('div', 'ust', f.kod), oge('b', 'net', '–'), satir(f.hata, '')));
+  const sirali = hesapla(ayar, secilenFonlar(tumFonlar, ayar.bankalar.length + hataliGtl.length));
   const sonTarih = tumFonlar.reduce((t, f) => f.tarih > t ? f.tarih : t, '');
   const satirlar = sirali.map((s, i) => {
     if (s.gunluk === undefined) return oge('li', '', oge('div', 'ust', s.ad), oge('b', 'net', '–'), satir(...s.bilgi[0]));
@@ -592,9 +641,6 @@ function listele() {
   anlikYaz();
   dagilimGoster(sirali[0]);
   vadeGoster();
-  const hatali = tumFonlar.filter(f => f.hata);
-  const hataliGtl = hatali.filter(f => f.kod === 'GTL').map(f =>
-    oge('li', '', oge('div', 'ust', f.kod), oge('b', 'net', '–'), satir(f.hata, '')));
   $('liste').replaceChildren(...satirlar, ...hataliGtl);
   $('fiyatTarihi').textContent = sonTarih ? `Fonlar: ${gunAy(sonTarih)}` : '';
   $('fiyatsiz').textContent = hatali.length ? `Fiyatı alınamayan: ${hatali.map(f => f.kod).join(', ')}. ` : '';
